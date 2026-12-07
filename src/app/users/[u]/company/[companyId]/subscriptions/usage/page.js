@@ -107,7 +107,7 @@ export default async function UsagePage({ params }) {
         <h1 className="text-sm tracking-tight font-bold text-foreground">
           Usage &amp; limits
         </h1>
-        <p className="text-[11px] tracking-tighter text-muted-foreground">
+        <p className="text-[11px] tracking-tighter -mt-0.5 text-muted-foreground">
           Modules and capacity granted to your company&apos;s current
           subscription.
         </p>

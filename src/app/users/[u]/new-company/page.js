@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useContext } from 'react'
+import { useEffect, useState, useContext, useCallback } from 'react'
 import supabase from '@/config/supabaseClient'
 import { Spinner } from '@/components/ui/spinner'
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { Tabs, TabsTrigger, TabsList, TabsContent } from '@/components/ui/tabs'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import CompanyAllowanceCard from '@/components/company-allowance-card'
 
 export default function NewCompanyPage() {
 
@@ -27,6 +28,20 @@ export default function NewCompanyPage() {
         const [checkingName, setCheckingName] = useState(false);
         const [nameExists, setNameExists] = useState(null);
         const [currencies, setCurrencies] = useState([]);
+        const [allowance, setAllowance] = useState(null);
+
+        // What the database says about creating the next company (limits, reasons)
+        const loadAllowance = useCallback(async () => {
+            const { data: result, error } = await supabase.rpc('get_company_creation_status');
+            if (error) {
+                console.error("Error loading company allowance:", error);
+                toast.error(error.message || "Could not check your company allowance");
+                return;
+            }
+            setAllowance(result);
+        }, []);
+
+        useEffect(() => { loadAllowance(); }, [loadAllowance]);
         const [formData, setFormData] = useState({
             name: "",
             type: "",
@@ -97,8 +112,10 @@ export default function NewCompanyPage() {
                 });
 
                 if (companyError) {
-                toast.error("Failed to create company");
-                console.log("Error creating company:", companyError);
+                // The database explains why when a company limit stops the request
+                toast.error(companyError.message || "Failed to create company");
+                console.error("Error creating company:", companyError);
+                loadAllowance();
                 setIsLoading(false);
                 return;
                 }
@@ -194,6 +211,35 @@ export default function NewCompanyPage() {
 
 
 
+
+  // Blocked by the company limits: explain exactly why instead of showing the form
+  if (allowance && !allowance.allowed) {
+    return (
+      <div className="flex font-WixMade inset-0 bg-neutral-500 shadow-md absolute z-40">
+        <div className="bg-armylight flex border-zinc-400 border absolute inset-2 justify-center p-12 overflow-auto rounded-lg">
+          <div className="w-full max-w-xl h-fit">
+            <div className="p-8 rounded-2xl bg-white shadow-lg">
+              <div className="flex justify-between items-start mb-6">
+                <div>
+                  <h1 className="text-2xl font-bold text-slate-900 mb-2">Create a new company</h1>
+                  <p className="text-sm text-slate-600">You can not add another company just yet.</p>
+                </div>
+                <Link href={`/users/${params.u}`}>
+                  <Button variant={'outline'} className="text-neutral-500 h-7 hover:text-black text-xs">✕</Button>
+                </Link>
+              </div>
+              <CompanyAllowanceCard status={allowance} handle={params.u} onChanged={loadAllowance} />
+              <div className="mt-6 flex justify-end">
+                <Link href={`/users/${params.u}`}>
+                  <Button variant="outline">Back to dashboard</Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex font-WixMade inset-0 bg-neutral-500 shadow-md shadow- absolute z-40">

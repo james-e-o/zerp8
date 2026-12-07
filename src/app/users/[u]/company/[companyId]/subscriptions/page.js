@@ -2,6 +2,9 @@ import Link from "next/link"
 import { createSupabaseServerClient } from "@/config/supabaseServer"
 import { Button } from "@/components/ui/button"
 import StartFreeTrialDialog from "@/components/subscriptions/start-free-trial-dialog"
+import ActivationWatcher from "@/components/subscriptions/activation-watcher"
+import BillingPortalButton from "@/components/subscriptions/billing-portal-button"
+import { formatCurrency } from "@/components/modules/procurement/dummy-data"
 import { ArrowUpRight, Package, ShoppingCart, Users, Building2, UserRound, Warehouse } from "lucide-react"
 
 const STATUS_DOT = {
@@ -20,6 +23,13 @@ const STATUS_LABEL = {
   canceled: "Canceled",
 }
 
+const ENDED_REASON = {
+  replaced: "Replaced by a new plan",
+  refunded: "Refunded",
+  period_ended: "Ran out",
+  upgraded_from_trial: "Trial ended",
+}
+
 // Icons keyed by resource_group / limit key prefix — falls back to Package.
 const USAGE_ICONS = {
   products: Package,
@@ -34,16 +44,6 @@ const USAGE_ICONS = {
 function getUsageIcon(key) {
   const prefix = key.split(".")[0].split("_")[0]
   return USAGE_ICONS[key.split(".")[0]] || USAGE_ICONS[prefix] || Package
-}
-
-// Money is shown in the subscription's own currency (USD unless the subscription says otherwise).
-const formatMoney = (amount, currency) => {
-  const value = Number(amount || 0)
-  try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "USD" }).format(value)
-  } catch {
-    return `${currency || "USD"} ${value.toLocaleString()}`
-  }
 }
 
 const formatDate = (date) =>
@@ -81,9 +81,73 @@ function UsageStatCard({ label, current, max, unit, limitKey }) {
   )
 }
 
-export default async function SubscriptionOverviewPage({ params }) {
+function HistoryTable({ previousSubscriptions, baseUrl, allowRenew, getCurrencySymbol }) {
+  return (
+    <div>
+      <h2 className="mb-2 text-xs font-semibold uppercase text-gray-500">Subscription history</h2>
+      {previousSubscriptions && previousSubscriptions.length > 0 ? (
+        <div className="overflow-hidden rounded-lg border border-gray-100">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-gray-50 text-left text-xs text-gray-500 uppercase">
+                <th className="px-4 py-2.5 font-semibold">Status</th>
+                <th className="px-4 py-2.5 font-semibold">Amount</th>
+                <th className="px-4 py-2.5 font-semibold">Ended</th>
+                <th className="px-4 py-2.5 text-right font-semibold" />
+              </tr>
+            </thead>
+            <tbody>
+              {previousSubscriptions.map((prev) => {
+                // Renewing an old plan only makes sense when no paid plan is running (otherwise use Change plan).
+                const renewable = allowRenew && Number(prev.amount) > 0 && Array.isArray(prev.selection?.bundle_ids)
+                return (
+                  <tr key={prev.id} className="border-t border-gray-100">
+                    <td className="px-4 py-2.5">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                        <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[prev.status]}`} />
+                        {STATUS_LABEL[prev.status]}
+                      </span>
+                      {ENDED_REASON[prev.ends_reason] && (
+                        <span className="ml-2 text-gray-400">{ENDED_REASON[prev.ends_reason]}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-700">
+                      {formatCurrency(prev.amount, prev.currency, getCurrencySymbol(prev.currency))}
+                    </td>
+                    <td className="px-4 py-2.5 text-gray-500">{formatDate(prev.canceled_at ?? prev.end_date)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      {renewable && (
+                        <Link
+                          href={`${baseUrl}/plans?renew=${prev.id}`}
+                          className="font-semibold text-core hover:underline"
+                        >
+                          Renew
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-dashed border-gray-200 p-4 text-center">
+          <p className="text-xs text-gray-400">No previous subscriptions</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default async function SubscriptionOverviewPage({ params, searchParams }) {
   const { u, companyId } = await params
+  const query = (await searchParams) || {}
+  const rawCheckoutId = query.checkout_id
+  const checkoutId = Array.isArray(rawCheckoutId) ? rawCheckoutId[0] : rawCheckoutId
   const supabase = await createSupabaseServerClient()
+
+  const baseUrl = `/users/${u}/company/${companyId}/subscriptions`
 
   const { data: currentSubscription } = await supabase
     .from("subscriptions")
@@ -99,6 +163,25 @@ export default async function SubscriptionOverviewPage({ params }) {
     .in("status", ["expired", "canceled"])
     .order("end_date", { ascending: false })
     .limit(5)
+
+  const currencyCodes = [...new Set(
+    [currentSubscription?.currency, ...(previousSubscriptions || []).map((subscription) => subscription.currency)]
+      .filter(Boolean)
+  )]
+  const { data: currencyRows, error: currencyError } = currencyCodes.length
+    ? await supabase.from("currencies").select("code, symbol").in("code", currencyCodes)
+    : { data: [], error: null }
+  if (currencyError) console.error("Failed to load subscription currency symbols:", currencyError)
+  const getCurrencySymbol = (code) => currencyRows?.find((row) => row.code === code)?.symbol || ""
+
+  // Pioneer status and any running sale, for the badges.
+  const { data: overview } = await supabase.rpc("get_billing_overview", { p_company_id: companyId })
+
+  // Coming back from the payment page: the plan is activated by the payment provider's message to our
+  // server, so this banner waits for that and then refreshes the page.
+  const watcher = checkoutId ? (
+    <ActivationWatcher companyId={companyId} checkoutId={checkoutId} baseUrl={baseUrl} />
+  ) : null
 
   let modules = []
   let usageRows = []
@@ -135,38 +218,79 @@ export default async function SubscriptionOverviewPage({ params }) {
       .slice(0, 8)
   }
 
-  const baseUrl = `/users/${u}/company/${companyId}/subscriptions`
-
   if (!currentSubscription) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 px-4 py-12 text-center font-sans">
-        <div className="mb-3 flex size-10 items-center justify-center rounded-md bg-core/10">
-          <Package className="size-5 text-core" />
+      <div className="space-y-4 font-sans">
+        {watcher}
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 px-4 py-12 text-center">
+          <div className="mb-3 flex size-10 items-center justify-center rounded-md bg-core/10">
+            <Package className="size-5 text-core" />
+          </div>
+          <h2 className="text-sm font-semibold text-slate-900">No active subscription</h2>
+          <p className="mt-1 max-w-sm text-xs text-gray-500">
+            Your company data is safe. Choose a plan or start a free trial to unlock full access again.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Link href={`${baseUrl}/plans`}>
+              <Button size="sm" className="bg-core text-white hover:bg-core/90">View plans</Button>
+            </Link>
+            <StartFreeTrialDialog label="Start free trial" />
+          </div>
         </div>
-        <h2 className="text-sm font-semibold text-slate-900">No active subscription</h2>
-        <p className="mt-1 max-w-sm text-xs text-gray-500">
-          Your company data is safe. Choose a plan or start a free trial to unlock full access again.
-        </p>
-        <div className="mt-4 flex gap-2">
-          <Link href={`${baseUrl}/plans`}>
-            <Button size="sm" className="bg-core text-white hover:bg-core/90">View plans</Button>
-          </Link>
-          <StartFreeTrialDialog label="Start free trial" />
-        </div>
+        <HistoryTable previousSubscriptions={previousSubscriptions} baseUrl={baseUrl} allowRenew getCurrencySymbol={getCurrencySymbol} />
       </div>
     )
   }
 
+  const sub = currentSubscription
+  const unit = sub.billing_interval === "annual" ? "year" : "month"
+  const isPaid = sub.status !== "trialing" && Number(sub.amount) > 0
+  const autoRenews = Boolean(sub.auto_renew) && isPaid
+  const endsOn = sub.current_period_end ?? sub.end_date
+  const canRenewNow = isPaid && sub.status === "active" && !sub.auto_renew
+  const hasCardCustomer = Boolean(overview?.has_card_customer)
+
+  let dateLine
+  if (sub.status === "trialing") {
+    dateLine = `Trial ends ${formatDate(sub.trial_end)}`
+  } else if (autoRenews) {
+    dateLine = `Renews ${formatDate(sub.next_billing_date ?? endsOn)} at ${formatCurrency(sub.amount, sub.currency, getCurrencySymbol(sub.currency))}`
+  } else {
+    dateLine = `Ends ${formatDate(endsOn)} · does not auto-renew`
+  }
+
   return (
     <div className="space-y-4 font-sans">
+      {watcher}
+
+      {sub.status === "past_due" && (
+        <div className="flex flex-col gap-2 rounded-lg border border-yellow-200 bg-yellow-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Your last payment did not go through</p>
+            <p className="text-xs text-gray-600">
+              We will try again automatically. Update your card to keep your plan running.
+            </p>
+          </div>
+          {hasCardCustomer && <BillingPortalButton companyId={companyId} label="Update card" />}
+        </div>
+      )}
+
       {/* Hero summary bar */}
       <div className="flex flex-col gap-3 rounded-lg bg-core_light p-4 text-slate-900 md:flex-row md:items-center md:justify-between">
         <div>
-          <div className="mb-1.5 flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${STATUS_DOT[currentSubscription.status]}`} />
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <span className={`w-2 h-2 rounded-full ${STATUS_DOT[sub.status]}`} />
             <span className="text-[11px] font-semibold uppercase tracking-wide text-core">
-              {STATUS_LABEL[currentSubscription.status]}
+              {STATUS_LABEL[sub.status]}
             </span>
+            {sub.is_sale && (
+              <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-semibold text-core">Sale price</span>
+            )}
+            {overview?.pioneer_percent ? (
+              <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-semibold text-core">
+                Pioneer · {Number(overview.pioneer_percent)}% off for life
+              </span>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {modules.map((name) => (
@@ -175,19 +299,15 @@ export default async function SubscriptionOverviewPage({ params }) {
               </span>
             ))}
           </div>
-          <p className="ml-1 mt-2 text-[11px] text-gray-500">
-            {currentSubscription.status === "trialing"
-              ? `Trial ends ${formatDate(currentSubscription.trial_end)}`
-              : `Next billing ${formatDate(currentSubscription.next_billing_date)}`}
-          </p>
+          <p className="ml-1 mt-2 text-[11px] text-gray-500">{dateLine}</p>
         </div>
 
         <div className="flex items-center gap-4">
           <div className="text-right">
             <p className="text-2xl font-semibold leading-none">
-              {formatMoney(currentSubscription.amount, currentSubscription.currency)}
+              {formatCurrency(sub.amount, sub.currency, getCurrencySymbol(sub.currency))}
             </p>
-            <p className="text-xs text-gray-500 mt-1">per month</p>
+            <p className="text-xs text-gray-500 mt-1">per {unit}</p>
           </div>
           <Link href={`/users/${u}/company/${companyId}/modules-manager`}>
             <Button size="sm" className="bg-core text-white hover:bg-core/90">Manage</Button>
@@ -223,6 +343,11 @@ export default async function SubscriptionOverviewPage({ params }) {
 
       {/* Quick links row */}
       <div className="flex flex-wrap gap-2">
+        {canRenewNow && (
+          <Link href={`${baseUrl}/plans?renew=${sub.id}`}>
+            <Button className="rounded-full bg-core text-white hover:bg-core/90">Renew now</Button>
+          </Link>
+        )}
         <Link href={`${baseUrl}/billing`}>
           <Button variant="outline" className="rounded-full border-gray-200">Billing details</Button>
         </Link>
@@ -231,41 +356,7 @@ export default async function SubscriptionOverviewPage({ params }) {
         </Link>
       </div>
 
-      {/* History table */}
-      <div>
-        <h2 className="mb-2 text-xs font-semibold uppercase text-gray-500">Subscription history</h2>
-        {previousSubscriptions && previousSubscriptions.length > 0 ? (
-          <div className="overflow-hidden rounded-lg border border-gray-100">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="bg-gray-50 text-left text-xs text-gray-500 uppercase">
-                  <th className="px-4 py-2.5 font-semibold">Status</th>
-                  <th className="px-4 py-2.5 font-semibold">Amount</th>
-                  <th className="px-4 py-2.5 font-semibold">Ended</th>
-                </tr>
-              </thead>
-              <tbody>
-                {previousSubscriptions.map((sub) => (
-                  <tr key={sub.id} className="border-t border-gray-100">
-                    <td className="px-4 py-2.5">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                        <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[sub.status]}`} />
-                        {STATUS_LABEL[sub.status]}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-700">{formatMoney(sub.amount, sub.currency)}</td>
-                    <td className="px-4 py-2.5 text-gray-500">{formatDate(sub.end_date)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="rounded-lg border border-dashed border-gray-200 p-4 text-center">
-            <p className="text-xs text-gray-400">No previous subscriptions</p>
-          </div>
-        )}
-      </div>
+      <HistoryTable previousSubscriptions={previousSubscriptions} baseUrl={baseUrl} allowRenew={!isPaid} getCurrencySymbol={getCurrencySymbol} />
     </div>
   )
 }

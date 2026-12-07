@@ -55,7 +55,7 @@ export default function SubscriptionsLayoutClient({
 
   return (
     <ReusableCompanySidebar>
-      <div className="space-y-1 md:px-3 px-2 py-2 h-full flex-col flex overflow-hidden">
+      <div className="space-y-1 md:px-4 px-2 py-2 h-full flex-col flex overflow-hidden">
         <div className="">
           <h1 className="text-lg font-semibold tracking-tight text-core">Subscription management</h1>
         </div>
