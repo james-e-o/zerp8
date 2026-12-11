@@ -3,7 +3,7 @@
 import { useParams, usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { ReusableCompanySidebar } from '@/app/users/[u]/company/[companyId]/companyLayoutClient'
+import { ReusableCompanySidebar } from '@/app/dashboard/company/[companyId]/companyLayoutClient'
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -37,7 +37,7 @@ export default function SubscriptionsLayoutClient({
             <p className="text-slate-600 text-sm mb-4">
               Contact your company administrator or finance team to upgrade, downgrade, or manage subscription plans.
             </p>
-            <Link href={`/users/${u}/company/${companyParam}`}>
+            <Link href={`/dashboard/company/${companyParam}`}>
               <Button className="w-full">Back to Dashboard</Button>
             </Link>
           </div>
@@ -46,7 +46,7 @@ export default function SubscriptionsLayoutClient({
     )
   }
 
-  const baseUrl = `/users/${u}/company/${companyParam}/subscriptions`
+  const baseUrl = `/dashboard/company/${companyParam}/subscriptions`
 
   const isActive = (path) => {
     if (path === 'overview') return pathname === baseUrl

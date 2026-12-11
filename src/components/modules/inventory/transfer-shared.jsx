@@ -8,7 +8,7 @@ import { useParams } from 'next/navigation'
 
 export function useTransferPaths() {
   const { u, companyId, branchId } = useParams()
-  const root = `/users/${u}/company/${companyId}/branches/${branchId}/modules/inventory`
+  const root = `/dashboard/company/${companyId}/branches/${branchId}/modules/inventory`
   return { u, companyId, branchId, root, transfers: `${root}/transfers` }
 }
 

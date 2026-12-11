@@ -497,7 +497,7 @@ export function SignupForm({
       
       setError('')
       // Redirect to dashboard
-      window.location.href = `/users/${handle}/company/${companyData?.slug}/dashboard` // Note: companyData.slug is not defined in the code; this may need fixing if slug is required
+      window.location.href = `/dashboard/company/${companyData?.slug}/dashboard` // Note: companyData.slug is not defined in the code; this may need fixing if slug is required
     } catch (err) {
       console.error('Error submitting form:', err)
       setError('An error occurred while setting up your profile')

@@ -8,7 +8,7 @@ import { SidebarTrigger } from "../ui/sidebar";
 
 export default function Header({children}) {
   const pathname = usePathname();
-  const segments = pathname.split("/").filter(Boolean); // e.g. ["john", "reports", "sales"]
+  const segments = pathname.split("/").filter(Boolean); // e.g. ["dashboard", "company", "sales"]
   // Map human-readable labels
    const labels = {
     calculator: "Calculator",
@@ -16,14 +16,9 @@ export default function Header({children}) {
     trade: "Trade",
   };
 
-  const isDashboard = segments.length === 2;
+  const isDashboard = segments.length === 1 && segments[0] === "dashboard";
 
-   const breadcrumbSegments = segments.length > 2 ? segments.slice(2) : [];
-
-  // Treat the first segment (username) as "Dashboard"
-  // const breadcrumbSegments = segments.map((seg, index) =>
-  //   index === 0 ? "dashboard" : seg
-  // );
+  const breadcrumbSegments = segments.length > 1 ? segments.slice(1) : [];
 
   return (
     <header className="flex h-12 w-full overflow-x-hidden justify-between items-center gap-2 border-b px-4">
@@ -34,18 +29,14 @@ export default function Header({children}) {
      
       <Breadcrumb>
           <BreadcrumbList className="flex items-center gap-1">
-            {/* If user is on /user/[id], show only Dashboard */}
+            {/* Show only Dashboard on the dashboard root route. */}
             {isDashboard ? (
               <BreadcrumbItem>
                 <BreadcrumbPage>Dashboard</BreadcrumbPage>
               </BreadcrumbItem>
             ) : (
               breadcrumbSegments.map((segment, i) => {
-                const href =
-                  "/users/" +
-                  segments[1] + // dynamic user ID
-                  "/" +
-                  breadcrumbSegments.slice(0, i + 1).join("/");
+                const href = `/dashboard/${breadcrumbSegments.slice(0, i + 1).join("/")}`;
 
                 const isLast = i === breadcrumbSegments.length - 1;
                 const label = labels[segment] || segment;

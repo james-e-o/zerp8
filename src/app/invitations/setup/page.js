@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { cn } from "@/lib/utils"
 import { TriangleAlert, Eye, EyeOff } from 'lucide-react'
@@ -9,8 +9,21 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import Image from "next/image"
-import { isEmpty, isLength, contains } from "validator"
-import supabase from '../../../config/supabaseClient'
+import { isEmpty } from "validator"
+import supabase from '@/config/supabaseClient'
+
+const usernamePattern = /^[a-z0-9_]{3,20}$/
+
+// The invited person already has a session, which may read profile.username (but not emails)
+async function isUsernameAvailable(username) {
+  const { data, error } = await supabase
+    .from('profile')
+    .select('username')
+    .eq('username', username)
+    .maybeSingle()
+  if (error) throw error
+  return data === null
+}
 
 export default function SignupPage() {
   return (
@@ -66,6 +79,7 @@ function SignupPageContent() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (hasValidated) return
 
@@ -75,50 +89,46 @@ function SignupPageContent() {
       if (!isMounted) return
 
       try {
-      const emailParam = searchParams.get('email')
-      const errorParam = searchParams.get('error')
-      const errorCode = searchParams.get('error_code')
+        const emailParam = searchParams.get('email')
+        const errorParam = searchParams.get('error')
+        const errorCode = searchParams.get('error_code')
 
-      const hashParams = new URLSearchParams(window.location.hash.substring(1))
-      const hashError = hashParams.get('error')
-      const hashErrorCode = hashParams.get('error_code')
-      const hasError = errorParam || hashError
+        const hashParams = new URLSearchParams(window.location.hash.substring(1))
+        const hashError = hashParams.get('error')
+        const hashErrorCode = hashParams.get('error_code')
+        const hasError = errorParam || hashError
 
-      // Check the link-level error FIRST, regardless of any existing session
-      if (hasError && emailParam && (errorCode === 'otp_expired' || hashErrorCode === 'otp_expired')) {
-        setUserEmail(emailParam)
-        setCaseType('continue-onboarding')
-        setLoading(false)
-        setHasValidated(true)
-        return
-      }
+        // Check the link-level error FIRST, regardless of any existing session
+        if (hasError && emailParam && (errorCode === 'otp_expired' || hashErrorCode === 'otp_expired')) {
+          setUserEmail(emailParam)
+          setCaseType('continue-onboarding')
+          setLoading(false)
+          setHasValidated(true)
+          return
+        }
 
-      if (hasError) {
-        setError('System failure, contact your inviting company.')
-        setCaseType('error')
-        setLoading(false)
-        setHasValidated(true)
-        return
-      }
+        if (hasError) {
+          setError('System failure, contact your inviting company.')
+          setCaseType('error')
+          setLoading(false)
+          setHasValidated(true)
+          return
+        }
 
-      const hasSession = !!session?.user
+        const hasSession = !!session?.user
 
-      if (!hasSession) {
-        setError('You have not been invited by any company.')
-        setCaseType('no-invite')
-        setLoading(false)
-        setHasValidated(true)
-        return
-      }
+        if (!hasSession) {
+          setError('You have not been invited by any company.')
+          setCaseType('no-invite')
+          setLoading(false)
+          setHasValidated(true)
+          return
+        }
 
-// ...rest of the "we have a confirmed session" logic unchanged
-        // We have a confirmed session — the auth.users row (and by
-        // extension the public.users row, via sync_confirmed_user) already
-        // exists at this point; that was never in question. The real
-        // question is whether the profile is actually complete — username,
-        // handle, and password all set — which is exactly what
-        // check_profile_completed() verifies directly, rather than us
-        // guessing from whether one column happens to be non-null.
+        // We have a confirmed session. The auth.users row (and, through sync_confirmed_user,
+        // the public.users row) already exists. The real question is whether the profile is
+        // complete (username and password set), which check_profile_completed() verifies
+        // directly instead of guessing from one column.
         const user = session.user
         setUserEmail(user.email)
 
@@ -134,9 +144,8 @@ function SignupPageContent() {
           return
         }
 
-        // isComplete is null if no public.users row matched at all (should
-        // not happen given the trigger, but treated as incomplete rather
-        // than crashing if it ever does) — otherwise it's the real boolean.
+        // isComplete is null when no public.users row matched at all (should not happen given
+        // the trigger). That is treated as incomplete rather than crashing.
         const profileIncomplete = isComplete !== true
 
         if (profileIncomplete) {
@@ -163,8 +172,7 @@ function SignupPageContent() {
           }
         }
 
-        // Profile IS complete (username, handle, and password all set) —
-        // this person genuinely already finished signup before.
+        // Profile IS complete: this person already finished signup before.
         setError("You've been successfully signed up. Log in to check your invite status.")
         setCaseType('already-signed-up')
         setLoading(false)
@@ -309,8 +317,9 @@ function SignupPageContent() {
 // ==========================
 // SIGNUP FORM COMPONENT
 // ==========================
+// No longer exported: a Next.js page file should only export the page itself.
 
-export function SignupForm({
+function SignupForm({
   className,
   companyData,
   userEmail,
@@ -322,42 +331,63 @@ export function SignupForm({
 }) {
   const router = useRouter()
   const [formData, setFormData] = useState({
-    username: '@',
+    username: '',
     password: '',
     confirmPassword: ''
   })
   const [error, setError] = useState('')
   const [submissionError, setSubmissionError] = useState('')
-  const [usernameExists, setUsernameExists] = useState(null)
-  const [checkingUsername, setCheckingUsername] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [signupSuccess, setSignupSuccess] = useState(false)
-  const debounceTimer = useRef(null)
-  const usernameCheckId = useRef(0)
+  // Result of the last completed availability check, tagged with the username it was for
+  const [checkResult, setCheckResult] = useState({ username: '', status: 'idle' })
 
   const message = {
-    usernameError: 'username is required',
+    usernameError: 'username must be 3 to 20 characters: lowercase letters, numbers or underscores',
     passwordError: 'password must have at least 8 characters that includes at least one number, one uppercase letter, and one special character',
     validateError: 'password does not match',
     usernameExistsError: 'username already exists',
   }
 
   const rules = {
-    length: isLength(formData.password, { min: 8 }),
+    length: formData.password.length >= 8,
     number: /[0-9]/.test(formData.password),
     uppercase: /[A-Z]/.test(formData.password),
-    special: /[!@#$%^&*(),.?":{}|<>]/.test(formData.password),
+    special: /[^A-Za-z0-9]/.test(formData.password),
   }
 
   const allValid = Object.values(rules).every(Boolean)
 
+  // idle | invalid | checking | available | taken | error, derived from the input and the last check
+  const usernameStatus = !formData.username
+    ? 'idle'
+    : !usernamePattern.test(formData.username)
+      ? 'invalid'
+      : checkResult.username === formData.username
+        ? checkResult.status
+        : 'checking'
+
+  // Debounced availability check (500ms after typing stops)
   useEffect(() => {
-    return () => {
-      if (debounceTimer.current) {
-        clearTimeout(debounceTimer.current)
+    const username = formData.username
+    if (!username || !usernamePattern.test(username)) return
+
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const available = await isUsernameAvailable(username)
+        if (!cancelled) setCheckResult({ username, status: available ? 'available' : 'taken' })
+      } catch (err) {
+        console.error('Username check failed.', err)
+        if (!cancelled) setCheckResult({ username, status: 'error' })
       }
+    }, 500)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
     }
-  }, [])
+  }, [formData.username])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -365,62 +395,11 @@ export function SignupForm({
     setError('')
   }
 
-  const checkUsernameAvailability = async (usernameToCheck) => {
-    if (!usernameToCheck || isEmpty(usernameToCheck) || usernameToCheck === '@') {
-      setUsernameExists(null)
-      setCheckingUsername(false)
-      return
-    }
-
-    const requestId = ++usernameCheckId.current
-    setCheckingUsername(true)
-
-    try {
-      const { data: existing, error } = await supabase
-        .from("users")
-        .select("id")
-        .eq("username", usernameToCheck.toLowerCase())
-        .maybeSingle()
-
-      if (requestId !== usernameCheckId.current) return
-
-      if (error) {
-        console.error("Error checking username:", error)
-        setUsernameExists(null)
-      } else {
-        setUsernameExists(existing ? true : false)
-      }
-    } catch (err) {
-      if (requestId !== usernameCheckId.current) return
-      console.error("Unexpected error checking username:", err)
-      setUsernameExists(null)
-    } finally {
-      if (requestId === usernameCheckId.current) {
-        setCheckingUsername(false)
-      }
-    }
-  }
-
+  // The username is plain: lowercase letters, numbers and underscore. No "@" anywhere.
   const handleUsernameChange = (e) => {
-    const inputValue = e.target.value.toLowerCase()
-    const cleanValue = inputValue.replace(/[^a-z0-9_$]/g, '')
-    const stateValue = `@${cleanValue}`
-    setFormData(prev => ({ ...prev, username: stateValue }))
+    const cleanValue = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '')
+    setFormData(prev => ({ ...prev, username: cleanValue }))
     setError('')
-
-    if (!cleanValue) {
-      setUsernameExists(null)
-      setCheckingUsername(false)
-      return
-    }
-
-    if (debounceTimer.current) {
-      clearTimeout(debounceTimer.current)
-    }
-
-    debounceTimer.current = setTimeout(() => {
-      checkUsernameAvailability(stateValue)
-    }, 500)
   }
 
   const handleSubmit = async (e) => {
@@ -428,12 +407,12 @@ export function SignupForm({
     setError('')
     setSubmissionError('')
 
-    if (isEmpty(formData.username) || formData.username === '@') {
+    if (isEmpty(formData.username) || !usernamePattern.test(formData.username)) {
       setError(message.usernameError)
       return
     }
 
-    if (usernameExists) {
+    if (usernameStatus === 'taken') {
       setError(message.usernameExistsError)
       return
     }
@@ -451,8 +430,6 @@ export function SignupForm({
     setIsSubmitting(true)
 
     try {
-      const handle = formData.username.substring(1)
-
       const { data: { user }, error: userError } = await supabase.auth.getUser()
       if (userError || !user) {
         throw new Error('Failed to get user information')
@@ -463,18 +440,14 @@ export function SignupForm({
         throw new Error('No active session. Please log in again.')
       }
 
+      // The function only takes the password and the username. Email, company and invite
+      // details come from the verified session on the server.
       const { error: rpcError } = await supabase.functions.invoke(
         'complete-user-profile',
         {
           body: {
             password: formData.password,
             username: formData.username,
-            handle,
-            email: userEmail,
-            invited_by: companyData?.invited_by,
-            company: companyData?.id,
-            company_invite: true,
-            invite_id: companyData?.invite_id,
           },
           headers: {
             Authorization: `Bearer ${session.access_token}`,
@@ -483,7 +456,15 @@ export function SignupForm({
       )
 
       if (rpcError) {
-        throw new Error(rpcError.message || 'Failed to complete your profile')
+        // Non-2xx answers carry the real reason in the response body
+        let details = null
+        try { details = await rpcError.context?.json() } catch {}
+
+        if (details?.code === 'USERNAME_TAKEN') {
+          setCheckResult({ username: formData.username, status: 'taken' })
+          throw new Error(message.usernameExistsError)
+        }
+        throw new Error(details?.error || rpcError.message || 'Failed to complete your profile')
       }
 
       setSignupSuccess(true)
@@ -567,34 +548,42 @@ export function SignupForm({
                 <Input
                   id="username"
                   name="username"
-                  className="pl-6"
-                  value={formData.username.replace('@', '')}
+                  className={cn(
+                    "pl-6",
+                    usernameStatus === 'available' && "border-green-500 focus-visible:border-green-500",
+                    usernameStatus === 'taken' && "border-red-500 focus-visible:border-red-500"
+                  )}
+                  value={formData.username}
                   onChange={handleUsernameChange}
                   type="text"
                   placeholder="your_username"
                   autoComplete="username"
+                  maxLength={20}
                 />
-                {checkingUsername && (
+                {usernameStatus === 'checking' && (
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
                     <div className="animate-spin h-4 w-4 border-2 border-core border-t-transparent rounded-full"></div>
                   </span>
                 )}
-                {!checkingUsername && formData.username && formData.username !== '@' && usernameExists === false && (
+                {usernameStatus === 'available' && (
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-green-500">✓</div>
                 )}
               </div>
               <FieldDescription className="text-xs ml-1">
-                {error === message.usernameError && (
+                {(error === message.usernameError || error === message.usernameExistsError) && (
                   <span className="text-core">{error}</span>
                 )}
-                {error === message.usernameExistsError && (
-                  <span className="text-core">{error}</span>
+                {!error && usernameStatus === 'invalid' && (
+                  <span className="text-gray-500">at least 3 characters</span>
                 )}
-                {!error && formData.username && formData.username !== '@' && !checkingUsername && usernameExists === false && (
+                {!error && usernameStatus === 'available' && (
                   <span className="text-army">username is available</span>
                 )}
-                {!error && formData.username && formData.username !== '@' && !checkingUsername && usernameExists === true && (
+                {!error && usernameStatus === 'taken' && (
                   <span className="text-core">username already taken</span>
+                )}
+                {!error && usernameStatus === 'error' && (
+                  <span className="text-amber-600">could not check availability, we will confirm when you submit</span>
                 )}
               </FieldDescription>
             </Field>
@@ -609,6 +598,7 @@ export function SignupForm({
                   placeholder="•••••••••"
                   value={formData.password}
                   onChange={handleChange}
+                  autoComplete="new-password"
                   required
                 />
                 <button
@@ -645,6 +635,7 @@ export function SignupForm({
                   placeholder=""
                   value={formData.confirmPassword}
                   onChange={handleChange}
+                  autoComplete="new-password"
                   required
                 />
                 <button
@@ -667,7 +658,7 @@ export function SignupForm({
             <Field>
               <Button
                 type="submit"
-                disabled={isSubmitting || usernameExists === true || !allValid || formData.confirmPassword !== formData.password}
+                disabled={isSubmitting || usernameStatus === 'taken' || !allValid || formData.confirmPassword !== formData.password}
                 className="bg-core hover:bg-core/90 text-white font-normal w-full disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? 'Signing up...' : 'Complete Sign Up'}
@@ -693,7 +684,7 @@ export function SignupForm({
 // CONTINUE ONBOARDING FORM
 // ==========================
 
-export function ContinueOnboardingForm({ userEmail }) {
+function ContinueOnboardingForm({ userEmail }) {
   const [isSending, setIsSending] = useState(false)
   const [sentSuccessfully, setSentSuccessfully] = useState(false)
   const [error, setError] = useState('')
@@ -730,7 +721,7 @@ export function ContinueOnboardingForm({ userEmail }) {
         </div>
         <div className="bg-core/10 border-2 border-core/30 rounded-lg p-6 text-center">
           <p className="text-core font-semibold mb-2">Verification Code Sent</p>
-          <p className="text-core/80 text-sm">We've sent a verification code to {userEmail}</p>
+          <p className="text-core/80 text-sm">We&apos;ve sent a verification code to {userEmail}</p>
           <p className="text-core/80 text-sm mt-3">Please check your email to continue with your onboarding.</p>
         </div>
       </div>

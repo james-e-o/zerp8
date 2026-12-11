@@ -15,10 +15,9 @@ import { toast } from 'sonner'
  *
  * Props
  *   status     result of supabase.rpc('get_company_creation_status')
- *   handle     the user handle from the route (params.u), used for links
  *   onChanged  called after a request for approval is sent, so the page can reload the status
  */
-export default function CompanyAllowanceCard({ status, handle, onChanged }) {
+export default function CompanyAllowanceCard({ status, onChanged }) {
   const [requesting, setRequesting] = useState(false)
 
   if (!status) return null
@@ -107,7 +106,7 @@ export default function CompanyAllowanceCard({ status, handle, onChanged }) {
               {toFix.map((c) => (
                 <Link
                   key={c.id}
-                  href={`/users/${handle}/company/${c.id}/subscriptions`}
+                  href={`/dashboard/company/${c.id}/subscriptions`}
                   className="group flex items-center justify-between rounded-lg px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
                 >
                   <span className="truncate">{c.name}</span>

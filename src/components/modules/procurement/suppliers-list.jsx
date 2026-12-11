@@ -4,7 +4,7 @@ import { useContext, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 
 import supabase from '@/config/supabaseClient'
-import { BranchContext } from '@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext'
+import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 
 // Suppliers are branch-owned (confirmed against the real `suppliers`
 // table, which carries both `company` and `branch` columns) - each

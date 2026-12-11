@@ -36,7 +36,7 @@ const FILTERS = [
 export default function SalesOrdersListPage({ status = 'all' }) {
   const { u, companyId, branchId } = useParams()
   const money = useMoney()
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales/orders`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales/orders`
 
   const [rows, setRows] = useState([])
   const [tags, setTags] = useState({})

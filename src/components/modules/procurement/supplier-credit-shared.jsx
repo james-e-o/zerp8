@@ -2,7 +2,7 @@
 
 import { useContext } from 'react'
 
-import { BranchContext } from '@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext'
+import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { formatCurrency } from '@/components/modules/procurement/dummy-data'
 
 // Small pieces shared by the supplier credit / refund pages and the returns

@@ -9,7 +9,7 @@ import supabase from "../../../config/supabaseClient"
 import { toast } from "sonner"
 import ThemeMenuItem from "@/components/theme-menu-item"
 
-export function BranchSidebarFooterUser({ user, u, companyId, branch }) {
+export function BranchSidebarFooterUser({ user, companyId, branch }) {
   const { isMobile } = useSidebar()
   const router = useRouter()
 
@@ -65,7 +65,7 @@ export function BranchSidebarFooterUser({ user, u, companyId, branch }) {
 
             <DropdownMenuSeparator className="text-army" />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => router.push(`/users/${u}/company/${companyId}`)}>
+              <DropdownMenuItem onClick={() => router.push(`/dashboard/company/${companyId}`)}>
                 <Home className="size-4 text-army" />
                 <span>Back to Company Dashboard</span>
               </DropdownMenuItem>

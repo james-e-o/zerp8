@@ -9,9 +9,7 @@ export async function proxy(request) {
   requestHeaders.set('x-pathname', request.nextUrl.pathname)
 
   let response = NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
+    request: { headers: requestHeaders },
   })
 
   const supabase = createServerClient(
@@ -23,27 +21,33 @@ export async function proxy(request) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) => {
-              response.cookies.set(name, value, options)
-            })
-          } catch (error) {
-            console.warn('Proxy cookie error (normal)', error)
-          }
+          // Write refreshed tokens to the REQUEST (so Server Components in this same
+          // request see them) and to the RESPONSE (so the browser stores them).
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+          response = NextResponse.next({ request: { headers: requestHeaders } })
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          )
         },
       },
     }
   )
 
-  await supabase.auth.getUser()   // Important: refreshes session
+  // Validates the session and refreshes it when it is about to expire
+  const { data: { user } } = await supabase.auth.getUser()
+
+  // Signed-out visitors never reach the app area
+  if (!user) {
+    const loginUrl = request.nextUrl.clone()
+    loginUrl.pathname = '/accounts/login'
+    loginUrl.search = ''
+    return NextResponse.redirect(loginUrl)
+  }
 
   return response
 }
 
 export const config = {
-  matcher: [
-    '/users/:u/:path*',
-    '/users/:u',
-    '/users/[u]/company/:companyId/branches/:branchId/:path*'
-  ],
+  // ":path*" matches zero or more segments, so this also covers /dashboard itself
+  matcher: ['/dashboard/:path*'],
 }

@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner"
 import ThemeProvider from "@/components/theme-provider"
+import { AuthProvider } from "@/components/AuthProvider"
 
 export const metadata = {
   title: "ZERP-8 | Connected business operations",
@@ -25,8 +26,10 @@ export default function RootLayout({ children }) {
         className={`font-Inter h-svh w-full overflow-hidden antialiased dark:bg-navy`}
       >
         <ThemeProvider>
-          <Toaster richColors position="top-right"  />
-          {children}
+          <AuthProvider>
+            <Toaster richColors position="top-right"  />
+            {children}
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

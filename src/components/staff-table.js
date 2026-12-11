@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { Search, ChevronUp, ChevronDown } from 'lucide-react'
 
-export function StaffTable({ staffList = [], userId, companyId }) {
+export function StaffTable({ staffList = [], companyId }) {
   const [searchTerm, setSearchTerm] = useState('')
   const [filters, setFilters] = useState({
     branch: 'all',
@@ -400,7 +400,7 @@ export function StaffTable({ staffList = [], userId, companyId }) {
                           }`}
                         >
                           <Link
-                            href={`/users/${userId}/company/${companyId}/staff/directory/${row.original.id}`}
+                            href={`/dashboard/company/${companyId}/staff/directory/${row.original.id}`}
                             className="block h-full w-full"
                           >
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}

@@ -78,7 +78,7 @@ export default function ModuleSidebarFooterUser({ user, u, companyId, branch }) 
 
             <DropdownMenuSeparator className="text-army" />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => router.push(`/users/${u}/company/${companyId}`)}>
+              <DropdownMenuItem onClick={() => router.push(`/dashboard/company/${companyId}`)}>
                 <Home className="size-4 text-army" />
                 <span>Back to Company Dashboard</span>
               </DropdownMenuItem>

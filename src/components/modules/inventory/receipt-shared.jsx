@@ -11,7 +11,7 @@ import { Pill } from '@/components/modules/inventory/inventory-shared'
 
 export function useFlowPaths() {
   const { u, companyId, branchId } = useParams()
-  const root = `/users/${u}/company/${companyId}/branches/${branchId}/modules/inventory`
+  const root = `/dashboard/company/${companyId}/branches/${branchId}/modules/inventory`
   return {
     u,
     companyId,
@@ -19,10 +19,10 @@ export function useFlowPaths() {
     root,
     receipts: `${root}/receipts`,
     outgoing: `${root}/outgoing`,
-    orders: `/users/${u}/company/${companyId}/branches/${branchId}/modules/procurement/orders`,
-    purchaseReceipts: `/users/${u}/company/${companyId}/branches/${branchId}/modules/procurement/receipts`,
-    purchaseReturns: `/users/${u}/company/${companyId}/branches/${branchId}/modules/procurement/returns`,
-    bills: `/users/${u}/company/${companyId}/branches/${branchId}/modules/procurement/bills`,
+    orders: `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/orders`,
+    purchaseReceipts: `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/receipts`,
+    purchaseReturns: `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/returns`,
+    bills: `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/bills`,
   }
 }
 

@@ -8,7 +8,7 @@ import { usePathname } from 'next/navigation'
 export default function InvoiceDocTabs({ basePath, tabs }) {
   const pathname = usePathname() || ''
   return (
-    <div className="flex gap-1 border-b border-border px-1">
+    <div className="flex gap-4 border-b border-border">
       {tabs.map((tab) => {
         const href = `${basePath}/${tab.value}`
         const active = pathname === href || pathname.startsWith(`${href}/`)
@@ -16,7 +16,7 @@ export default function InvoiceDocTabs({ basePath, tabs }) {
           <Link
             key={tab.value}
             href={href}
-            className={`-mb-px border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+            className={`-mb-px border-b-2 px-0 py-2 text-sm tracking-normal font-bold transition-colors ${
               active ? 'border-core text-core' : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >

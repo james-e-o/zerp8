@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation'
 
 export function useAdjustmentPaths() {
   const { u, companyId, branchId } = useParams()
-  const root = `/users/${u}/company/${companyId}/branches/${branchId}/modules/inventory`
+  const root = `/dashboard/company/${companyId}/branches/${branchId}/modules/inventory`
   return { u, companyId, branchId, root, adjustments: `${root}/adjustments`, outgoing: `${root}/outgoing`, writeOffs: `${root}/outgoing/write-offs` }
 }
 

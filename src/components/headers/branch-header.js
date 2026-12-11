@@ -3,18 +3,18 @@
 import Link from "next/link";
 import { usePathname, useParams } from "next/navigation";
 import { useContext, useEffect, useState } from "react";
-import {Breadcrumb,  BreadcrumbList,  BreadcrumbItem,  BreadcrumbSeparator,  BreadcrumbLink,  BreadcrumbPage,} from "@/components/ui/breadcrumb";
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbSeparator, BreadcrumbLink, BreadcrumbPage } from "@/components/ui/breadcrumb";
 
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { BranchContext } from "@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext";
-import { CompanyInfoContext } from "@/app/users/[u]/company/[companyId]/companyInfoProvider"; // NEW
+import { BranchContext } from "@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext";
+import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider";
 
 export default function BranchHeader({ children }) {
   const pathname = usePathname();
   const params = useParams();
   const { currentBranch } = useContext(BranchContext);
-  const { info } = useContext(CompanyInfoContext); // NEW: company slug lives here
+  const { info } = useContext(CompanyInfoContext); // company slug lives here
 
   const [isSmallScreen, setIsSmallScreen] = useState(false);
 
@@ -26,30 +26,39 @@ export default function BranchHeader({ children }) {
   }, []);
 
   const segments = pathname.split("/").filter(Boolean);
+  // Now:  /dashboard/company/<companyId>/branches/<branchId>/...
+  // Before the username left the URL this was /users/<u>/company/<companyId>/...
+  //
+  // FIXED: the ids used to be read from fixed positions (segments[3], segments[5]). Dropping
+  // the username shifted every position by one, so companyId became the word "branches" and
+  // every breadcrumb linked to /dashboard/company/branches/branches/<id>, which the company
+  // layout rejects by redirecting to /dashboard. Ids now come from the route params, and
+  // positions are found relative to the "company" and "branches" segments.
+  const companyId = params?.companyId;
+  const branchId = params?.branchId;
+  const companyLabel = info?.slug || companyId;
 
-  const userId = segments[1];
-  const companyId = segments[3]; // raw id — stays in every href
-  const branchId = params?.branchId || segments[5];
-  const companyLabel = info?.slug || companyId; // NEW: what renders
+  const companyIndex = segments.indexOf("company");
+  const afterCompany = companyIndex >= 0 ? segments.slice(companyIndex + 2) : []; // everything after the company id
 
   const isInBranch = segments.includes("branches");
   const isInModule = segments.includes("modules");
 
-  const baseCompany = `/users/${userId}/company/${companyId}`;
+  const baseCompany = `/dashboard/company/${companyId}`;
   const branchBase = branchId ? `${baseCompany}/branches/${branchId}` : null;
-  const branchLabel = currentBranch?.slug || currentBranch?.name; // NEW: slug, not name
-  const isAtCompanyRoot = segments.length === 4;
+  const branchLabel = currentBranch?.slug || currentBranch?.name;
+  const isAtCompanyRoot = afterCompany.length === 0;
 
   const breadcrumbItems = [];
-  breadcrumbItems.push({ label: "Admin", href: `/users/${userId}` });
+  breadcrumbItems.push({ label: "Admin", href: `/dashboard` });
 
   if (isAtCompanyRoot) {
-    breadcrumbItems.push({ label: companyLabel, href: baseCompany, isCurrent: true }); // CHANGED
+    breadcrumbItems.push({ label: companyLabel, href: baseCompany, isCurrent: true });
   } else {
-    breadcrumbItems.push({ label: companyLabel, href: baseCompany }); // CHANGED
+    breadcrumbItems.push({ label: companyLabel, href: baseCompany });
 
     if (isInBranch && currentBranch && branchBase) {
-      breadcrumbItems.push({ label: branchLabel, href: branchBase }); // CHANGED
+      breadcrumbItems.push({ label: branchLabel, href: branchBase });
 
       if (isInModule) {
         const modulesIndex = segments.indexOf("modules");
@@ -71,9 +80,11 @@ export default function BranchHeader({ children }) {
         }
       }
     } else {
-      for (let i = 4; i < segments.length; i++) {
+      // Company-level pages, including the branches list (/dashboard/company/<id>/branches)
+      const firstSub = companyIndex + 2;
+      for (let i = firstSub; i < segments.length; i++) {
         const seg = segments[i];
-        const path = segments.slice(4, i + 1).join("/");
+        const path = segments.slice(firstSub, i + 1).join("/");
         breadcrumbItems.push({ label: seg, href: `${baseCompany}/${path}` });
       }
     }
@@ -94,7 +105,7 @@ export default function BranchHeader({ children }) {
           <BreadcrumbList className="flex items-center gap-1 text-xs sm:text-sm truncate">
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <Link href={`/users/${userId}`}>Admin</Link>
+                <Link href={`/dashboard`}>Dashboard</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
 

@@ -25,8 +25,8 @@ const EMPTY_TEXT = {
 export default function SalesInvoicesList({ view = 'all' }) {
   const { u, companyId, branchId } = useParams()
   const money = useMoney()
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales/invoices/sales-invoices`
-  const ordersBase = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales/orders`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales/invoices/sales-invoices`
+  const ordersBase = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales/orders`
 
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -76,7 +76,7 @@ export default function SalesInvoicesList({ view = 'all' }) {
   }, [rows, search])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 py-3 text-xs">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-3 text-xs">
       <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by number, order or customer..." className="h-8 max-w-xs text-xs" />
 
       {loading ? (

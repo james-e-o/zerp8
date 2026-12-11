@@ -19,7 +19,7 @@ const EMPTY_TEXT = {
 export default function CustomersListPage({ status = 'all' }) {
   const { u, companyId, branchId } = useParams()
   const money = useMoney()
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales/customers`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales/customers`
 
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)

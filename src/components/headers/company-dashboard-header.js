@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { CompanyInfoContext } from "@/app/users/[u]/company/[companyId]/companyInfoProvider";
+import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider";
 
 export default function CompanyHeader({ children }) {
   const pathname = usePathname();
@@ -36,7 +36,7 @@ export default function CompanyHeader({ children }) {
           <BreadcrumbList className="flex items-center gap-1">
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <Link href={`/users/${userId}`}>Admin Page</Link>
+                <Link href={`/dashboard`}>Dashboard</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
 
@@ -50,14 +50,14 @@ export default function CompanyHeader({ children }) {
               <>
                 <BreadcrumbItem>
                   <BreadcrumbLink asChild>
-                    <Link href={`/users/${userId}/company/${companyId}`} className="capitalize">
+                    <Link href={`/dashboard/company/${companyId}`} className="capitalize">
                       {companyLabel}
                     </Link>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
 
                 {companySegments.map((segment, i) => {
-                  const href = `/users/${userId}/company/${companyId}/${companySegments
+                  const href = `/dashboard/company/${companyId}/${companySegments
                     .slice(0, i + 1)
                     .join("/")}`;
                   const isLast = i === companySegments.length - 1;

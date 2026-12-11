@@ -13,8 +13,8 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { CompanyInfoContext } from "@/app/users/[u]/company/[companyId]/companyInfoProvider";
-import { BranchContext } from "@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext";
+import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider";
+import { BranchContext } from "@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext";
 
 export default function ModuleHeader({ title, children }) {
   const pathname = usePathname();
@@ -32,9 +32,14 @@ export default function ModuleHeader({ title, children }) {
   }, []);
 
   const segments = pathname.split("/").filter(Boolean);
-  const userId = segments[1];
-  const companyId = segments[3];
-  const branchId = params?.branchId || segments[5];
+  // Now:  /dashboard/company/<companyId>/branches/<branchId>/modules/<module>/...
+  //
+  // FIXED: companyId and branchId were read from fixed segment positions (segments[3],
+  // segments[5]). Removing the username from the URL shifted every position by one, so the
+  // company id became the word "branches" and the breadcrumb links were wrong. They now come
+  // from the route params.
+  const companyId = params?.companyId;
+  const branchId = params?.branchId;
   const moduleIndex = segments.indexOf("modules");
   const moduleSlug = moduleIndex >= 0 ? segments[moduleIndex + 1] : "";
 
@@ -43,22 +48,21 @@ export default function ModuleHeader({ title, children }) {
 
   // `title` is a display override for the MODULE's own breadcrumb entry only
   // (e.g. "sales" -> "Sales"). It must never bleed into whatever the actual
-  // last URL segment is (e.g. "customers") — that was the bug.
+  // last URL segment is (e.g. "customers").
   const moduleLabel = title || (moduleSlug ? moduleSlug.replace(/-/g, " ") : "");
 
-  const baseCompany = `/users/${userId}/company/${companyId}`;
+  const baseCompany = `/dashboard/company/${companyId}`;
   const baseBranch = `${baseCompany}/branches/${branchId}`;
   const baseModule = moduleSlug ? `${baseBranch}/modules/${moduleSlug}` : baseBranch;
 
   const breadcrumbItems = [
-    { label: "Admin", href: `/users/${userId}` },
+    { label: "Dashboard", href: `/dashboard` },
     { label: companyLabel, href: baseCompany },
     ...(branchId ? [{ label: branchLabel, href: baseBranch }] : []),
     ...(moduleSlug ? [{ label: moduleLabel, href: baseModule }] : []),
   ];
 
-  // Sub-routes beneath the module (e.g. "customers") each get their own
-  // untouched breadcrumb entry — nothing overrides these anymore.
+  // Sub-routes beneath the module (e.g. "customers") each get their own breadcrumb entry.
   if (moduleSlug) {
     for (let i = moduleIndex + 2; i < segments.length; i++) {
       const subLabel = segments[i].replace(/-/g, " ");

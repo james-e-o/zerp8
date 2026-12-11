@@ -18,9 +18,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { AppSidebarHeader } from "@/components/sidebars/app-sidebar/app-sidebar-header"
 import ModuleSidebarContent from "./module-sidebar-content"
 import ModuleSidebarFooter from "./module-sidebar-footer"
-import { DataContext } from "@/app/users/[u]/pageLayoutProvider"
-import { BranchContext } from "@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext"
-import { CompanyInfoContext } from "@/app/users/[u]/company/[companyId]/companyInfoProvider"
+import { DataContext } from "@/app/dashboard/pageLayoutProvider"
+import { BranchContext } from "@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext"
+import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider"
 import { useBranchAssistant } from "@/components/ai/branch-assistant-context"
 
 export default function ModuleSidebar({ title, items = [], basePath = "" }) {

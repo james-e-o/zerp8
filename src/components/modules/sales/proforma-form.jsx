@@ -33,7 +33,7 @@ import {
 export default function ProformaForm({ proformaId = null }) {
   const router = useRouter()
   const { u, companyId, branchId } = useParams()
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales/invoices/proforma-invoices`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales/invoices/proforma-invoices`
   const money = useMoney()
   const { settings, loaded: settingsLoaded } = useSalesSettings(branchId)
 

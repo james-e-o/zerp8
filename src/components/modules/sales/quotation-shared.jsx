@@ -3,7 +3,7 @@
 import { useContext, useEffect, useState } from 'react'
 
 import supabase from '@/config/supabaseClient'
-import { BranchContext } from '@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext'
+import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { formatCurrency } from '@/components/modules/procurement/dummy-data'
 
 // Small pieces shared by the quotation pages, the customer pages and (later) sales orders,

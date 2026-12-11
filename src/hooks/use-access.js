@@ -2,7 +2,7 @@
 "use client"
 
 import { useContext, useEffect, useState } from "react"
-import { CompanyInfoContext } from "@/app/users/[u]/company/[companyId]/companyInfoProvider"
+import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider"
 import supabase from "@/config/supabaseClient"
 
 function permKey(category, scopeKey, permissionKey) {

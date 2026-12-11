@@ -4,7 +4,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
-import { BranchContext } from '@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext'
+import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -19,7 +19,7 @@ export default function RfqForm({ rfqId = null }) {
   const router = useRouter()
   const { u, companyId, branchId } = useParams()
   const { currentBranch } = useContext(BranchContext) || {}
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/procurement/rfqs`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/rfqs`
   const [name, setName] = useState('')
   const [supplierId, setSupplierId] = useState('')
   const [currency, setCurrency] = useState(currentBranch?.base_currency || '')

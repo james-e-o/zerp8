@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { toast } from 'sonner'
 
-import { BranchContext } from '@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext'
+import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { formatCurrency } from '@/components/modules/procurement/dummy-data'
 import RfqStatusBadge from '@/components/modules/procurement/rfq-status-badge'
 import {
@@ -23,7 +23,7 @@ export default function RfqListPage({ status = 'all' }) {
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
 
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/procurement/rfqs`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/rfqs`
 
   useEffect(() => {
     let cancelled = false

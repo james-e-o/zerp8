@@ -26,7 +26,7 @@ import { VariantTable } from '@/components/variants';
 import { ProductConfigurations } from "@/components/modules/products/product-configurations";
 import supabase from "@/config/supabaseClient";
 
-import { BranchContext } from "@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext";
+import { BranchContext } from "@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext";
 
 // ----------------------------------------------------------------------
 // Relationship between this file and ProductConfigurations:
@@ -951,7 +951,7 @@ const CreateProductPage = () => {
       }
 
       toast.success('🎉 Product created successfully!');
-      router.push(`/users/${u}/company/${companyId}/branches/${branchId}/modules/products`);
+      router.push(`/dashboard/company/${companyId}/branches/${branchId}/modules/products`);
 
     } catch (err) {
       console.error(err);
@@ -968,7 +968,7 @@ const CreateProductPage = () => {
               <div className="relative w-full h-full flex flex-col">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-neutral-300 px-3 py-2 bg-white z-10 sm:px-6 sm:py-3">
                   <div className="flex min-w-0 items-center justify-self-start gap-1.5 sm:gap-2">
-                    <Link href={`/users/${u}/company/${companyId}/branches/${branchId}/modules/products`}><Button variant={'ghost'} className="text-white bg-red-500 h-7 hover:text-black text-xs">✕</Button></Link>
+                    <Link href={`/dashboard/company/${companyId}/branches/${branchId}/modules/products`}><Button variant={'ghost'} className="text-white bg-red-500 h-7 hover:text-black text-xs">✕</Button></Link>
                     <Button onClick={resetAllInputs} variant={'outline'} className="px-2 py-1 h-7 text-[10px] rounded-sm text-neutral-600 border border-neutral-300">Reset</Button>
                   </div>
 

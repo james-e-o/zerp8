@@ -4,13 +4,13 @@ import { useContext, useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 
 import supabase from '@/config/supabaseClient'
-import { BranchContext } from '@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext'
+import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 
 // Shared pieces for the Inventory pages (Stock, Warehouses, ...).
 
 export function useInventoryPaths() {
   const { u, companyId, branchId } = useParams()
-  const root = `/users/${u}/company/${companyId}/branches/${branchId}/modules/inventory`
+  const root = `/dashboard/company/${companyId}/branches/${branchId}/modules/inventory`
   return {
     u,
     companyId,

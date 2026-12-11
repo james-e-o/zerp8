@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import  supabase  from '../config/supabaseClient';
-import { CompanyInfoContext } from '@/app/users/[u]/company/[companyId]/companyInfoProvider';
+import { CompanyInfoContext } from '@/app/dashboard/company/[companyId]/companyInfoProvider';
 import { toast } from 'sonner';
 
 const FolderMoveDialog = ({ open, onOpenChange, selectedItems, onMoveSuccess }) => {

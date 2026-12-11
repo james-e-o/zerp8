@@ -14,7 +14,7 @@ export default function ModuleSidebarContent({ title, items = [], basePath = "",
 
   const isActive = (href, exact = false) => exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
 
-  const branchDashboardPath = `/users/${params.u}/company/${params.companyId}/branches/${params.branchId}`
+  const branchDashboardPath = `/dashboard/company/${params.companyId}/branches/${params.branchId}`
 
   return (
     <SidebarContent className="bg-armylight text-sm text-zinc-100">

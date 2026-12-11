@@ -149,7 +149,7 @@ export default function StartFreeTrialDialog({ label = 'Start free trial' }) {
     setStarting(false)
     setOpen(false)
     toast.success('Your free trial has started')
-    router.push(`/users/${u}/company/${companyId}/subscriptions`)
+    router.push(`/dashboard/company/${companyId}/subscriptions`)
   }
 
   const isChecking = eligibility === null

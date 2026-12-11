@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 
 import supabase from '@/config/supabaseClient'
 import { formatCurrency } from '@/components/modules/procurement/dummy-data'
-import { BranchContext } from '@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext'
+import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 
 const ORDER_STATUS_STYLES = {
   // 'open' and 'sent' are the same thing as far as the person using the
@@ -40,7 +40,7 @@ export default function PurchaseOrdersListPage({
   const { u, companyId, branchId } = useParams()
   const { currentBranch } = useContext(BranchContext) || {}
   const router = useRouter()
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/procurement/orders`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/orders`
   const isDraftTab = status === 'draft'
 
   const [orders, setOrders] = useState([])

@@ -21,7 +21,7 @@ export default function CustomerFormPage({ customerId = null }) {
   const { u, companyId, branchId } = useParams()
   const money = useMoney()
   const { settings, loaded: settingsLoaded } = useSalesSettings(branchId)
-  const salesBase = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales`
+  const salesBase = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales`
   const base = `${salesBase}/customers`
   const editing = Boolean(customerId)
 

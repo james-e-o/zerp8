@@ -22,8 +22,8 @@ const EMPTY_TEXT = {
 export default function ProformaList({ view = 'all' }) {
   const { u, companyId, branchId } = useParams()
   const money = useMoney()
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales/invoices/proforma-invoices`
-  const salesBase = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales/invoices/proforma-invoices`
+  const salesBase = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales`
 
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)

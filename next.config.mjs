@@ -4,6 +4,9 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
+        // NOTE: your edge functions live on taqvdspohwdooaphrgrq.supabase.co. This host is a
+        // different project. If images are stored in the current project's Storage, add its
+        // hostname here too, or next/image will refuse to load them.
         hostname: 'gzqaoupdixaqsdjgzlid.supabase.co',
       },
     ],
@@ -19,14 +22,19 @@ const nextConfig = {
   ],
   async redirects() {
     return [
+      // The username left the URL. Old bookmarks and already-sent emails keep working.
+      // Temporary (307) on purpose while you test; switch to permanent: true later.
+      { source: '/users', destination: '/dashboard', permanent: false },
+      { source: '/users/:u/:path*', destination: '/dashboard/:path*', permanent: false },
+
       {
-        source: '/users/:u/company/:companyId/branches/:branchId/modules/purchases',
-        destination: '/users/:u/company/:companyId/branches/:branchId/modules/procurement',
+        source: '/dashboard/company/:companyId/branches/:branchId/modules/purchases',
+        destination: '/dashboard/company/:companyId/branches/:branchId/modules/procurement',
         permanent: false,
       },
       {
-        source: '/users/:u/company/:companyId/branches/:branchId/modules/purchases/:path*',
-        destination: '/users/:u/company/:companyId/branches/:branchId/modules/procurement/:path*',
+        source: '/dashboard/company/:companyId/branches/:branchId/modules/purchases/:path*',
+        destination: '/dashboard/company/:companyId/branches/:branchId/modules/procurement/:path*',
         permanent: false,
       },
     ]

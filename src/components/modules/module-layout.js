@@ -37,7 +37,7 @@ export function ModuleLayout({
 					{navigationItems.map((item) => (
 						<Link
 							key={item.label}
-							href={`/users/${u}/company/${companySlug}/branches/${branch}/modules/${moduleSlug}/${item.href}`}
+							href={`/dashboard/company/${companySlug}/branches/${branch}/modules/${moduleSlug}/${item.href}`}
 						>
 														<Button
 															variant="ghost"

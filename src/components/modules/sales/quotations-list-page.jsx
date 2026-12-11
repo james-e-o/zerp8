@@ -24,7 +24,7 @@ const EMPTY_TEXT = {
 export default function QuotationsListPage({ status = 'all' }) {
   const { u, companyId, branchId } = useParams()
   const money = useMoney()
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales/quotations`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales/quotations`
 
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)

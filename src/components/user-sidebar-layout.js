@@ -2,7 +2,7 @@
 'use client'
 
 import { useContext } from 'react'
-import { DataContext } from '@/app/users/[u]/pageLayoutProvider'
+import { DataContext } from '@/app/dashboard/pageLayoutProvider'
 import { AppSidebar } from '@/components/sidebars/app-sidebar/app-sidebar'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import Header from '@/components/headers/dashboard-header'
@@ -12,7 +12,7 @@ import { Bell } from 'lucide-react'
 /**
  * Reusable sidebar layout wrapper for user dashboard routes.
  * All data (profile, companies) is fetched once, server-side, in
- * app/users/[u]/PageLayout.jsx and handed down through DataContext.
+ * app/dashboard/layout.js and handed down through DataContext.
  * This component only reads and renders — it does not fetch.
  */
 export default function UserSidebarLayout({ children }) {
@@ -40,7 +40,7 @@ export default function UserSidebarLayout({ children }) {
               </Header>
             </div>
 
-            <div className="flex-col font-WixMade overflow-y-auto grow py-4 flex px-8">
+            <div className="flex-col font-WixMade overflow-y-auto grow py-4 flex px-2 md:px-4">
               {children}
             </div>
           </div>

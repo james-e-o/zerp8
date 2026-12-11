@@ -6,7 +6,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useContext } from "react"
-import { BranchContext } from "@/app/users/[u]/company/[companyId]/branches/[branchId]/branchContext"
+import { BranchContext } from "@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext"
 import {CollapsibleButton, NoCollapsibleButton} from './branch-sidebar'
 
 export default function BranchSidebarContent({ modules, company }) {
@@ -26,7 +26,7 @@ export default function BranchSidebarContent({ modules, company }) {
           <NoCollapsibleButton
             className="capitalize "
             iconClass="text-core"
-            url={`/users/${params.u}/company/${params.companyId}`}
+            url={`/dashboard/company/${params.companyId}`}
             title="Dashboard"
             icon={Building2}
             active={false}
@@ -35,7 +35,7 @@ export default function BranchSidebarContent({ modules, company }) {
           <NoCollapsibleButton
             className="capitalize"
             iconClass="text-core"
-            url={`/users/${params.u}/company/${params.companyId}/branches/${params.branchId}`}
+            url={`/dashboard/company/${params.companyId}/branches/${params.branchId}`}
             title="Dashboard"
             icon={Building}
             active={false}
@@ -54,7 +54,7 @@ export default function BranchSidebarContent({ modules, company }) {
                   .filter((module) => module.branchlevel)
                   .map((module) => ({
                     title: module.name,
-                    url: `/users/${params.u}/company/${params.companyId}/branches/${params.branchId}/modules/${module.key}`,
+                    url: `/dashboard/company/${params.companyId}/branches/${params.branchId}/modules/${module.key}`,
                   })),
               ]}
               sidebarCollapse={false}

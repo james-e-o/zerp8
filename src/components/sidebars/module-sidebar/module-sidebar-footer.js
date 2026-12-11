@@ -9,7 +9,7 @@ import { BranchSidebarFooterUser } from "../branch-sidebar/branch-sidebar-footer
 import SidebarThemeToggle from "../sidebar-theme-toggle"
 
 export default function ModuleSidebarFooter({ profile, company, branch, onAssistantClick }) {
-  const params = useParams()
+  const { companyId } = useParams()
 
   return (
     <SidebarFooter className="bg-armylight pb-8 flex-col flex gap-6">
@@ -28,7 +28,7 @@ export default function ModuleSidebarFooter({ profile, company, branch, onAssist
       </div>
 
       <SidebarThemeToggle />
-      <BranchSidebarFooterUser user={profile} u={params.u} companyId={params.companyId} branch={branch} />
+      <BranchSidebarFooterUser user={profile} companyId={companyId} branch={branch} />
     </SidebarFooter>
   )
 }

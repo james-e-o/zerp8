@@ -20,6 +20,6 @@ export function DeliveryStatusPill({ status }) {
 
 // Where a delivery is opened from: Sales > Deliveries or Inventory > Outgoing.
 export function deliveryBasePath({ u, companyId, branchId }, context) {
-  const root = `/users/${u}/company/${companyId}/branches/${branchId}/modules`
+  const root = `/dashboard/company/${companyId}/branches/${branchId}/modules`
   return context === 'inventory' ? `${root}/inventory/outgoing` : `${root}/sales/deliveries`
 }

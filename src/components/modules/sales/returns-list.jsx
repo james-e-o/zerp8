@@ -28,7 +28,7 @@ const EMPTY_TEXT = {
 
 export default function ReturnsList({ view = 'all' }) {
   const { u, companyId, branchId } = useParams()
-  const salesBase = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales`
+  const salesBase = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales`
 
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)

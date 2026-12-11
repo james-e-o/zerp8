@@ -24,7 +24,7 @@ import { computeTotals, formatDate, useMoney } from '@/components/modules/sales/
 export default function QuotationDraftsListPage() {
   const { u, companyId, branchId } = useParams()
   const money = useMoney()
-  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales/quotations`
+  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales/quotations`
 
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
