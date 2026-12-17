@@ -115,20 +115,14 @@ export default function NewPurchaseOrderPage() {
   // check only; the actual insert is still just purchase_orders:create,
   // which is already enforced server-side.
   const [canOverrideCurrency, setCanOverrideCurrency] = useState(false)
-  // The currency this ORDER is priced in - defaults to the branch's
-  // base currency, only changeable by someone with override_currency,
-  // and only ever to one of the branch's own allowed currencies (never
-  // freeform).
-  const [orderCurrency, setOrderCurrency] = useState(branchCurrencyCode)
+  // Orders are always priced in the branch's own currency. Lines whose
+  // catalog cost is in another currency are converted into it below.
+  const orderCurrency = branchCurrencyCode
   // Document-scoped manual rates for a currency the branch has no rate
   // for on file - keyed by currency code, {code: rateString}. These
   // are NOT written back to the branch's own currencies config; they
   // only apply to this one order.
   const [manualRates, setManualRates] = useState({})
-
-  useEffect(() => {
-    if (!orderCurrency && branchCurrencyCode) setOrderCurrency(branchCurrencyCode)
-  }, [branchCurrencyCode, orderCurrency])
 
   useEffect(() => {
     let cancelled = false
@@ -295,7 +289,6 @@ export default function NewPurchaseOrderPage() {
       setDeliveryTouched(Boolean(payload.deliveryWarehouse))
       setSourceRfqId(payload.sourceRfqId || '')
       setSourceRfqNumber(payload.sourceRfqNumber || '')
-      setOrderCurrency(payload.orderCurrency || branchCurrencyCode)
       setManualRates(payload.manualRates && typeof payload.manualRates === 'object' ? payload.manualRates : {})
       setDraftId(data.id)
       setDraftLoading(false)
@@ -346,7 +339,6 @@ export default function NewPurchaseOrderPage() {
         setTitleIsCustom(true)
         setSupplierId(rfqRow.supplier)
         setNeededBy(rfqRow.needed_by || '')
-        setOrderCurrency(rfqRow.currency || branchCurrencyCode)
         setItems(lineRows.map((row) => ({
           variantId: row.variant,
           qty: row.quantity,
@@ -436,7 +428,6 @@ export default function NewPurchaseOrderPage() {
         items,
         sourceRfqId: sourceRfqId || null,
         sourceRfqNumber: sourceRfqNumber || '',
-        orderCurrency,
         manualRates,
         titleIsCustom,
         deliveryWarehouse,
@@ -715,27 +706,6 @@ export default function NewPurchaseOrderPage() {
               Every line goes here unless you choose a different warehouse on that line.
             </span>
           </label>
-
-          {/* Only shown to someone with override_currency - everyone
-              else is always priced in the branch's base currency, with
-              no way to change that from here. */}
-          {canOverrideCurrency && (
-            <label className="text-xs font-medium text-gray-800">
-              Order currency
-              <Select value={orderCurrency} onValueChange={setOrderCurrency}>
-                <SelectTrigger className="mt-1 h-6 w-full text-xs lg:text-sm">
-                  <SelectValue placeholder="Select currency" />
-                </SelectTrigger>
-                <SelectContent>
-                  {allowedCurrencyCodes.map((code) => (
-                    <SelectItem key={code} value={code}>
-                      {code}{code === branchCurrencyCode ? ' (branch base)' : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          )}
         </div>
 
         <div className="flex grow flex-col overflow-hidden">
@@ -823,11 +793,7 @@ export default function NewPurchaseOrderPage() {
               </span>
 
               <span className="text-2xl font-bold tracking-tight text-slate-900">
-                {formatCurrency(
-                  total,
-                  orderCurrency || branchCurrencyCode,
-                  orderCurrency === branchCurrencyCode ? branchCurrencySymbol : undefined
-                )}
+                {formatCurrency(total, branchCurrencyCode, branchCurrencySymbol)}
               </span>
             </div>
           </div>

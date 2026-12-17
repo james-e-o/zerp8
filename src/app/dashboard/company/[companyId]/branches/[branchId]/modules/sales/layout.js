@@ -22,6 +22,7 @@ export default async function SalesLayout({ params, children }) {
     { key: 'overview', label: 'Overview', icon: 'Home', path: '' },
     { key: 'customers', label: 'Customers', icon: 'Users', path: '/customers' },
     { key: 'quotations', label: 'Quotations', icon: 'FileText', path: '/quotations' },
+    { key: 'promotions', label: 'Promotions', icon: 'Tags', path: '/promotions' },
     { key: 'orders', label: 'Orders', icon: 'ShoppingCart', path: '/orders' },
     { key: 'deliveries', label: 'Deliveries', icon: 'Truck', path: '/deliveries' },
     { key: 'invoices', label: 'Invoices', icon: 'Receipt', path: '/invoices' },

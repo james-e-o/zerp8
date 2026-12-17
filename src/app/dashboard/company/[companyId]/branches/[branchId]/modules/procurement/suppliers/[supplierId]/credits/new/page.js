@@ -3,12 +3,19 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import supabase from '@/config/supabaseClient'
 import {
   Notice,
@@ -17,7 +24,9 @@ import {
   inputClass,
   messageOf,
   todayISO,
+  calcTax,
   useMoney,
+  usePurchaseTaxCodes,
 } from '@/components/modules/procurement/supplier-credit-shared'
 
 // suppliers/[supplierId]/credits/new/page.js
@@ -32,6 +41,11 @@ import {
 // covers each), which is what makes a return read "recovered X of Y".
 // ?type=debit_note and ?return=<id> pre-fill the form.
 //
+// The amount is entered as rows: a tax code (or none) and the net amount before tax. The tax
+// of each row is worked out from its code, and the document's gross amount is net plus tax.
+// What the supplier's own credit note shows should match the gross figure here. A debit note
+// reverses input tax immediately, using the same rows.
+//
 // The content is wrapped in <Suspense> below because it uses useSearchParams(),
 // which Next.js requires to sit inside a Suspense boundary.
 
@@ -45,7 +59,7 @@ function SupplierCreditFormContent() {
   const [kind, setKind] = useState(searchParams.get('type') === 'debit_note' ? 'debit_note' : 'credit_note')
   const [number, setNumber] = useState('')
   const [date, setDate] = useState(todayISO())
-  const [amount, setAmount] = useState('')
+  const [rows, setRows] = useState([{ key: 'row-1', taxChoice: null, net: '' }]) // taxChoice null = the branch's default code
   const [notes, setNotes] = useState('')
   const [supplier, setSupplier] = useState(null)
   const [returns, setReturns] = useState([])
@@ -103,6 +117,26 @@ function SupplierCreditFormContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supplierId, branchId])
 
+  const { taxCodes } = usePurchaseTaxCodes(branchId, date)
+  const defaultTaxId = taxCodes.find((code) => code.is_default_input)?.id || 'none'
+  const computedRows = useMemo(
+    () =>
+      rows.map((row) => {
+        const choice = row.taxChoice ?? defaultTaxId
+        const taxCode = choice === 'none' ? null : taxCodes.find((code) => code.id === choice) || null
+        const net = Number(row.net || 0)
+        return { ...row, choice, taxCode, netNumber: net, taxAmount: calcTax(net, taxCode?.rate) }
+      }),
+    [rows, taxCodes, defaultTaxId]
+  )
+  const netTotal = computedRows.reduce((sum, row) => sum + row.netNumber, 0)
+  const taxTotal = Math.round(computedRows.reduce((sum, row) => sum + row.taxAmount, 0) * 100) / 100
+  const grossTotal = netTotal + taxTotal
+  const updateRow = (key, patch) => setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)))
+  const addRow = () =>
+    setRows((prev) => [...prev, { key: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, taxChoice: null, net: '' }])
+  const removeRow = (key) => setRows((prev) => (prev.length > 1 ? prev.filter((row) => row.key !== key) : prev))
+
   const pickedTotal = useMemo(
     () => Object.values(picked).reduce((sum, value) => sum + Number(value || 0), 0),
     [picked]
@@ -123,12 +157,16 @@ function SupplierCreditFormContent() {
     event.preventDefault()
     setResult(null)
 
-    const total = Number(amount)
     const reject = (message) => {
       toast.error(message)
       setResult({ ok: false, lines: [message] })
     }
-    if (!(total > 0)) {
+    if (computedRows.some((row) => row.net !== '' && !(row.netNumber > 0))) {
+      reject('Every amount must be above zero.')
+      return
+    }
+    const usedRows = computedRows.filter((row) => row.netNumber > 0)
+    if (usedRows.length === 0) {
       reject('Enter the amount.')
       return
     }
@@ -136,7 +174,7 @@ function SupplierCreditFormContent() {
       reject('Enter the credit note number the supplier gave you.')
       return
     }
-    if (pickedTotal > total) {
+    if (pickedTotal > grossTotal) {
       reject('The returns add up to more than the credit amount.')
       return
     }
@@ -148,7 +186,7 @@ function SupplierCreditFormContent() {
       p_kind: kind,
       p_credit_number: kind === 'credit_note' ? number.trim() : null,
       p_credit_date: date,
-      p_amount: total,
+      p_tax_lines: usedRows.map((row) => ({ tax_code: row.taxCode?.id || null, net_amount: row.netNumber })),
       p_returns: Object.entries(picked)
         .filter(([, value]) => Number(value) > 0)
         .map(([id, value]) => ({ return: id, amount: Number(value) })),
@@ -249,18 +287,6 @@ function SupplierCreditFormContent() {
             <span className="text-[10px] text-muted-foreground">Date</span>
             <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className={`${inputClass} mt-1`} />
           </label>
-          <label className="block">
-            <span className="text-[10px] text-muted-foreground">Amount</span>
-            <Input
-              type="number"
-              min="0"
-              step="any"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              className="mt-1 h-8 text-xs"
-              placeholder={pickedTotal > 0 ? String(pickedTotal) : '0.00'}
-            />
-          </label>
           <label className="block sm:col-span-3">
             <span className="text-[10px] text-muted-foreground">Notes</span>
             <Textarea
@@ -270,6 +296,64 @@ function SupplierCreditFormContent() {
               placeholder={isDebit ? 'Why you are issuing it (for example: supplier has not replied since...)' : 'Optional'}
             />
           </label>
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        title="Amount and tax"
+        action={<span className="text-[10px] text-muted-foreground">Amounts before tax, one row per tax code</span>}
+      >
+        <div className="space-y-2 p-4">
+          {computedRows.map((row) => (
+            <div key={row.key} className="grid grid-cols-12 items-end gap-2">
+              <label className="col-span-5 block">
+                <span className="text-[10px] text-muted-foreground">Tax code</span>
+                <Select value={row.choice} onValueChange={(value) => updateRow(row.key, { taxChoice: value })}>
+                  <SelectTrigger className="mt-1 h-8 w-full text-xs">
+                    <SelectValue placeholder="No tax" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No tax</SelectItem>
+                    {taxCodes.map((code) => (
+                      <SelectItem key={code.id} value={code.id}>
+                        {code.code} · {Number(code.rate)}%
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+              <label className="col-span-4 block">
+                <span className="text-[10px] text-muted-foreground">Amount before tax</span>
+                <Input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={row.net}
+                  onChange={(event) => updateRow(row.key, { net: event.target.value })}
+                  className="mt-1 h-8 text-right text-xs"
+                  placeholder={pickedTotal > 0 && computedRows.length === 1 ? String(pickedTotal) : '0.00'}
+                />
+              </label>
+              <p className="col-span-2 pb-2 text-right text-xs text-muted-foreground">{money(row.taxAmount)}</p>
+              <button
+                type="button"
+                onClick={() => removeRow(row.key)}
+                disabled={rows.length === 1}
+                className="col-span-1 pb-2 text-gray-400 hover:text-red-600 disabled:opacity-30"
+                aria-label="Remove row"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            </div>
+          ))}
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={addRow}>
+            <Plus className="mr-1 size-3.5" /> Add a row
+          </Button>
+          <div className="ml-auto max-w-xs space-y-0.5 border-t border-border pt-2 text-xs">
+            <p className="flex justify-between"><span className="text-muted-foreground">Amount before tax</span><span>{money(netTotal)}</span></p>
+            <p className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>{money(taxTotal)}</span></p>
+            <p className="flex justify-between font-semibold"><span>Total of the document</span><span>{money(grossTotal)}</span></p>
+          </div>
         </div>
       </SectionCard>
 

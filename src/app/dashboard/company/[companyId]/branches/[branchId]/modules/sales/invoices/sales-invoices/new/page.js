@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import SalesInvoiceLineItemsTable, { invoiceLineNet } from '@/components/modules/sales/sales-invoice-line-items-table'
 import { toDateInput, useMoney, useSalesSettings } from '@/components/modules/sales/quotation-shared'
+import { describeDiscount, promotionState } from '@/components/modules/sales/promotion-shared'
 
 // Used by sales-invoices/new/page.js and sales-invoices/[invoiceId]/edit/page.js (two pages, so it stays a component).
 // An invoice is always raised on a sales order. The customer, the products and the prices come from the order
@@ -22,7 +23,10 @@ import { toDateInput, useMoney, useSalesSettings } from '@/components/modules/sa
 // An invoice made by converting a pro forma opens as a draft with that pro forma's discounts filled in. Change
 // them here if you wish: the discounts on the invoice are the final ones (they do not add to the pro forma's).
 // Saving (even as a draft) locks the prices of these lines on the order until the invoice is cancelled.
+// A promotion (Sales > Promotions) can be picked instead: it discounts the WHOLE invoice, fills the discount in,
+// and cannot be mixed with line discounts or a manual discount.
 const NONE = '__none__'
+const NO_PROMOTION = '__no_promotion__'
 const INVOICEABLE = ['open', 'partially_fulfilled', 'fulfilled', 'cancelled_partial']
 
 export default function SalesInvoiceForm({ invoiceId = null }) {
@@ -43,10 +47,30 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
   const [notes, setNotes] = useState('')
   const [discountType, setDiscountType] = useState('amount')
   const [discountValue, setDiscountValue] = useState('0')
+  const [promotionId, setPromotionId] = useState('')
+  const [promotions, setPromotions] = useState([])
   const [saved, setSaved] = useState(null) // a draft's own lines (quantity and discount), by order line
   const [loading, setLoading] = useState(Boolean(invoiceId))
   const [saving, setSaving] = useState(false)
   const editing = Boolean(invoiceId)
+
+  // Promotions that can be picked today (a promotion discounts the whole document).
+  useEffect(() => {
+    if (!branchId) return
+    supabase
+      .from('sales_promotions')
+      .select('id, name, code, kind, value, starts_on, ends_on, min_invoice_amount, is_active')
+      .eq('branch', branchId)
+      .eq('is_active', true)
+      .then(({ data, error }) => {
+        if (error) {
+          console.error('Failed to load promotions:', error)
+          toast.error(error.message || 'Could not load promotions.')
+          return
+        }
+        setPromotions((data || []).filter((entry) => promotionState(entry) === 'running'))
+      })
+  }, [branchId])
 
   // Orders that can still be invoiced.
   useEffect(() => {
@@ -78,7 +102,7 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
     async function loadDraft() {
       const { data, error } = await supabase
         .from('sales_invoices')
-        .select(`id, sales_order, status, due_date, payment_terms, notes, invoice_number, discount_type, discount_value,
+        .select(`id, sales_order, status, due_date, payment_terms, notes, invoice_number, discount_type, discount_value, promotion,
                  lines:sales_invoice_line_items ( sales_order_line_item, quantity, discount_type, discount_value )`)
         .eq('id', invoiceId)
         .maybeSingle()
@@ -103,6 +127,7 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
       setNotes(data.notes || '')
       setDiscountType(data.discount_type || 'amount')
       setDiscountValue(String(Number(data.discount_value || 0)))
+      setPromotionId(data.promotion || '')
       setLoading(false)
     }
     loadDraft()
@@ -166,15 +191,21 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
   const fillDelivered = () => setRows((previous) => previous.map((row) => ({ ...row, qty: String(Math.max(Math.min(row.delivered - row.invoiced, row.left), 0)) })))
   const clearAll = () => setRows((previous) => previous.map((row) => ({ ...row, qty: '0' })))
 
+  // The chosen promotion (kept in the list even if it has since ended, so a draft still shows it).
+  const promotion = promotions.find((entry) => entry.id === promotionId) || null
+  const promotionChoices = promotions
+  const effectiveType = promotion ? promotion.kind : discountType
+  const effectiveValue = promotion ? Number(promotion.value) : Number(discountValue || 0)
+
   // The same arithmetic as the database, for the live summary.
   const totals = useMemo(() => {
     const subtotal = rows.reduce((sum, row) => sum + invoiceLineNet(row), 0)
-    const value = Math.max(0, Number(discountValue || 0))
-    const discount = discountType === 'percentage' ? Math.round(subtotal * Math.min(100, value)) / 100 : Math.min(subtotal, value)
+    const value = Math.max(0, effectiveValue)
+    const discount = effectiveType === 'percentage' ? Math.round(subtotal * Math.min(100, value)) / 100 : Math.min(subtotal, value)
     const taxable = Math.max(subtotal - discount, 0)
     const vat = order?.apply_vat ? Math.round(taxable * Number(order.vat_rate || 0)) / 100 : 0
     return { subtotal, discount, vat, total: taxable + vat }
-  }, [rows, discountType, discountValue, order])
+  }, [rows, effectiveType, effectiveValue, order])
 
   function firstProblem() {
     if (!order) return 'Choose the order to invoice.'
@@ -182,7 +213,9 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
     if (filled.length === 0) return 'Enter a quantity on at least one line.'
     const over = filled.find((row) => Number(row.qty) > row.left)
     if (over) return `Only ${over.left} of ${over.description} is left to invoice.`
-    if (Number(discountValue || 0) < 0 || (discountType === 'percentage' && Number(discountValue || 0) > 100)) return 'Check the discount.'
+    if (promotion && filled.some((row) => Number(row.discountValue || 0) > 0)) return 'A promotion applies to the whole invoice. Remove the discounts on individual lines.'
+    if (promotion && promotion.min_invoice_amount != null && totals.subtotal < Number(promotion.min_invoice_amount)) return `The promotion ${promotion.name} needs an invoice of at least ${money(promotion.min_invoice_amount)}.`
+    if (!promotion && (Number(discountValue || 0) < 0 || (discountType === 'percentage' && Number(discountValue || 0) > 100))) return 'Check the discount.'
     return ''
   }
 
@@ -203,8 +236,9 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
       p_notes: notes || null,
       p_terms: terms || null,
       p_issue: issue,
-      p_discount_type: discountType,
-      p_discount_value: Number(discountValue || 0),
+      p_discount_type: effectiveType,
+      p_discount_value: effectiveValue,
+      p_promotion: promotionId || null,
     })
     setSaving(false)
     if (error || !data?.success) {
@@ -275,12 +309,23 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2 font-semibold text-gray-800">
                 <span>Discount on the whole invoice</span>
-                <Select value={discountType} onValueChange={setDiscountType}>
+                <Select value={promotion ? promotion.kind : discountType} onValueChange={setDiscountType} disabled={Boolean(promotion)}>
                   <SelectTrigger className="h-7 w-20 bg-white px-2 text-[11px]"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="amount">Amount</SelectItem><SelectItem value="percentage">Percent</SelectItem></SelectContent>
                 </Select>
-                <Input type="number" min="0" value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} className="h-7 w-20 bg-white px-2 text-[11px]" />
+                <Input type="number" min="0" value={promotion ? String(Number(promotion.value)) : discountValue} disabled={Boolean(promotion)} onChange={(event) => setDiscountValue(event.target.value)} className="h-7 w-20 bg-white px-2 text-[11px]" />
               </div>
+              <div className="flex flex-wrap items-center gap-2 font-semibold text-gray-800">
+                <span>Promotion</span>
+                <Select value={promotionId || NO_PROMOTION} onValueChange={(value) => setPromotionId(value === NO_PROMOTION ? '' : value)}>
+                  <SelectTrigger className="h-7 w-56 bg-white px-2 text-[11px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_PROMOTION}>No promotion</SelectItem>
+                    {promotionChoices.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name} ({describeDiscount(entry, money)})</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              {promotion && <p className="text-[11px] text-muted-foreground">The promotion discounts the whole invoice, so line discounts and a manual discount are switched off.</p>}
               <p className="text-muted-foreground">
                 {order.apply_vat ? `VAT ${Number(order.vat_rate).toFixed(1)}% applies (set on the order), worked out after the discounts.` : 'No VAT (set on the order).'}
               </p>

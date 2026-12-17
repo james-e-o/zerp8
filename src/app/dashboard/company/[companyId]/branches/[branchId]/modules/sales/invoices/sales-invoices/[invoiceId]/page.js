@@ -19,12 +19,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatDate, toDateInput, useMoney } from '@/components/modules/sales/quotation-shared'
 import { InvoiceStatusPill, PAYMENT_METHODS, balanceOf, methodLabel } from '@/components/modules/sales/invoice-shared'
 
 // Sales invoice detail. This is the whole page (nothing else uses it). Draft: edit, issue or cancel. Issued: record payments.
 // An issued invoice can be cancelled (whole invoice, with a reason) only while nothing has been paid, credited or refunded on it;
-// after that it is only reduced by credit notes (issued from the order or a sales return). When the customer
+// after that it is only reduced by credit notes (raised here by picking items, or from a sales return). A delivered item
+// can be credited only after it is returned. When the customer
 // has paid more than they now owe, Refund pays it back.
 export default function Page() {
   const router = useRouter()
@@ -45,6 +47,9 @@ export default function Page() {
   const [refundMethod, setRefundMethod] = useState('bank_transfer') // branch default (Sales settings > Returns)
   const [advanceLeft, setAdvanceLeft] = useState(0) // the customer's open advances, usable on this invoice
   const [pay, setPay] = useState({ amount: '', method: 'bank_transfer', reference: '', paidOn: '', note: '' })
+  const [candidates, setCandidates] = useState([]) // lines that can still be credited
+  const [creditQty, setCreditQty] = useState({}) // invoice line id -> quantity to credit
+  const [creditReason, setCreditReason] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -90,6 +95,18 @@ export default function Page() {
       setAdvanceLeft(Number(position?.advance || 0))
     } else {
       setAdvanceLeft(0)
+    }
+    if (!['draft', 'cancelled'].includes(data.status)) {
+      const { data: cand, error: candError } = await supabase.rpc('invoice_credit_candidates', { p_invoice: invoiceId })
+      if (candError || !cand?.success) {
+        console.error('Failed to load credit candidates:', candError || cand)
+        toast.error(candError?.message || cand?.error || 'Could not check what can be credited.')
+        setCandidates([])
+      } else {
+        setCandidates((cand.lines || []).map((row) => ({ ...row, invoiced: Number(row.invoiced), credited: Number(row.credited), creditable: Number(row.creditable), unit_net: Number(row.unit_net) })))
+      }
+    } else {
+      setCandidates([])
     }
     setLoading(false)
   }, [invoiceId, branchId])
@@ -145,6 +162,40 @@ export default function Page() {
     const data = await run('apply_customer_advance_to_invoice', { p_invoice: invoiceId }, 'Advance applied to this invoice.', 'Could not use the advance.')
     setAction(null)
     if (data) load()
+  }
+
+  const openCredit = () => {
+    setCreditQty({})
+    setCreditReason('')
+    setAction('credit')
+  }
+
+  const creditEstimate = candidates.reduce((sum, row) => sum + (Number(creditQty[row.invoice_line]) || 0) * row.unit_net, 0)
+
+  const handleCredit = async () => {
+    const picked = candidates.filter((row) => Number(creditQty[row.invoice_line]) > 0)
+    if (picked.length === 0) {
+      toast.error('Enter a quantity on at least one item.')
+      return
+    }
+    const over = picked.find((row) => Number(creditQty[row.invoice_line]) > row.creditable + 0.00001)
+    if (over) {
+      toast.error(`${over.description} can only be credited up to ${over.creditable}.`)
+      return
+    }
+    if (creditReason.trim().length < 5) {
+      toast.error('Give a reason for the credit note (at least 5 characters).')
+      return
+    }
+    const data = await run(
+      'create_manual_credit_note',
+      { p_invoice: invoiceId, p_lines: picked.map((row) => ({ invoice_line: row.invoice_line, quantity: Number(creditQty[row.invoice_line]) })), p_reason: creditReason.trim() },
+      'Credit note issued.',
+      'Could not issue the credit note.'
+    )
+    if (!data) return
+    setAction(null)
+    load()
   }
 
   const openRefund = () => {
@@ -219,6 +270,7 @@ export default function Page() {
 
   const balance = balanceOf(invoice)
   const canPay = ['unpaid', 'partially_paid'].includes(invoice.status)
+  const canCredit = candidates.some((row) => row.creditable > 0)
   // A posted invoice can be cancelled only while no money or credit has touched it.
   const canCancelPosted =
     invoice.status === 'unpaid' && payments.length === 0 && refunds.length === 0 && creditNotes.length === 0 && Number(invoice.credited || 0) === 0 && Number(invoice.paid || 0) === 0
@@ -242,6 +294,7 @@ export default function Page() {
           {canCancelPosted && (
             <Button type="button" variant="outline" className="h-8 text-xs text-red-600" disabled={working} onClick={() => setAction('cancel')}>Cancel invoice</Button>
           )}
+          {canCredit && <Button type="button" variant="outline" className="h-8 text-xs" disabled={working} onClick={openCredit}>Credit note</Button>}
           {refundable > 0 && <Button type="button" variant="outline" className="h-8 text-xs" disabled={working} onClick={openRefund}>Refund {money(refundable)}</Button>}
           {canPay && advanceLeft > 0 && (
             <Button type="button" variant="outline" className="h-8 text-xs" disabled={working} onClick={() => setAction('advance')}>Use advance ({money(advanceLeft)})</Button>
@@ -366,6 +419,49 @@ export default function Page() {
           </table>
         </div>
       )}
+
+      <Dialog open={action === 'credit'} onOpenChange={(isOpen) => { if (!isOpen && !working) setAction(null) }}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Credit note on {invoice.invoice_number}</DialogTitle>
+            <DialogDescription>
+              Choose the items and quantities to take off the customer&apos;s bill. Delivered items can be credited only after they have been returned. Each item carries its share of the invoice discount and VAT.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-x-auto rounded-sm border border-border">
+            <table className="w-full min-w-[480px] text-xs">
+              <thead className="bg-muted text-[10px] text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">Item</th>
+                  <th className="px-3 py-2 text-right font-medium">Invoiced</th>
+                  <th className="px-3 py-2 text-right font-medium">Credited</th>
+                  <th className="px-3 py-2 text-right font-medium">Can credit</th>
+                  <th className="px-3 py-2 text-right font-medium">Credit now</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {candidates.map((row) => (
+                  <tr key={row.invoice_line}>
+                    <td className="px-3 py-2">{row.description}</td>
+                    <td className="px-3 py-2 text-right">{row.invoiced}</td>
+                    <td className="px-3 py-2 text-right">{row.credited}</td>
+                    <td className="px-3 py-2 text-right">{row.creditable}</td>
+                    <td className="px-3 py-2 text-right">
+                      <Input type="number" min="0" max={row.creditable} step="any" disabled={row.creditable <= 0} value={creditQty[row.invoice_line] ?? ''} onChange={(event) => setCreditQty({ ...creditQty, [row.invoice_line]: event.target.value })} className="ml-auto h-7 w-20 text-right text-xs" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-muted-foreground">Before VAT and invoice discount: {money(creditEstimate)}. The credit note shows the final amount.</p>
+          <Textarea value={creditReason} onChange={(event) => setCreditReason(event.target.value)} placeholder="Reason (required)" className="min-h-16 text-xs" />
+          <DialogFooter>
+            <Button type="button" variant="outline" className="h-8 text-xs" disabled={working} onClick={() => setAction(null)}>Cancel</Button>
+            <Button type="button" className="h-8 bg-core text-xs text-white" disabled={working} onClick={handleCredit}>{working ? 'Issuing...' : 'Issue credit note'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={action === 'advance'} onOpenChange={(isOpen) => { if (!isOpen && !working) setAction(null) }}>
         <AlertDialogContent>

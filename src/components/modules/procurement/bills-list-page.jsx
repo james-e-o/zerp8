@@ -3,15 +3,17 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
+import { toast } from 'sonner'
 
 // ASSUMPTION: adjust to your actual Supabase client path.
 import supabase from '@/config/supabaseClient'
-import { formatNaira } from '@/components/modules/sales/dummy-data'
+import { useMoney } from '@/components/modules/procurement/supplier-credit-shared'
 import StatusBadge from '@/components/modules/sales/status-badge'
 
 export default function BillsListPage({ title, description, status }) {
   const { u, companyId, branchId } = useParams()
   const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/bills`
+  const money = useMoney()
 
   const [bills, setBills] = useState([])
   const [loading, setLoading] = useState(true)
@@ -41,7 +43,12 @@ export default function BillsListPage({ title, description, status }) {
       const { data, error } = await query
       if (cancelled) return
 
-      if (!error) setBills(data || [])
+      if (error) {
+        console.error('Could not load the bills:', error)
+        toast.error(error.message || 'Could not load the bills.')
+      } else {
+        setBills(data || [])
+      }
       setLoading(false)
     }
 
@@ -104,7 +111,7 @@ export default function BillsListPage({ title, description, status }) {
                     {bill.due_date || '—'}
                   </td>
                   <td className="px-3 py-2 text-right text-gray-900">
-                    {formatNaira(bill.total || 0)}
+                    {money(bill.total || 0)}
                   </td>
                   <td className="px-3 py-2">
                     <StatusBadge status={bill.effective_status} />

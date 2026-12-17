@@ -1,16 +1,172 @@
 'use client'
 
-import { useContext } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { toast } from 'sonner'
 
+import supabase from '@/config/supabaseClient'
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { formatCurrency } from '@/components/modules/procurement/dummy-data'
 
-// Small pieces shared by the supplier credit / refund pages and the returns
-// pages, so they all format money, name statuses and show results the same way.
+// Small pieces shared by the Procurement pages (bills, supplier credits, payments,
+// refunds, returns, orders), so they all format money, name statuses and show
+// results the same way.
 
-export function useMoney() {
+// ---------------------------------------------------------------------------
+// Money: the branch pattern. The branch's base currency code, its symbol looked up
+// in the currencies table (once per code, then cached), the shared formatCurrency,
+// and the code itself when the symbol cannot be found. A failed lookup shows a toast.
+// ---------------------------------------------------------------------------
+
+const symbolCache = new Map()
+const symbolRequests = new Map()
+const symbolFailed = new Set()
+
+function loadSymbol(code) {
+  if (symbolCache.has(code)) return Promise.resolve(symbolCache.get(code))
+  if (symbolRequests.has(code)) return symbolRequests.get(code)
+
+  const request = supabase
+    .from('currencies')
+    .select('code, symbol')
+    .eq('code', code)
+    .maybeSingle()
+    .then(({ data, error }) => {
+      symbolRequests.delete(code)
+      if (error) {
+        console.error('Could not read the currency symbol:', error)
+        if (!symbolFailed.has(code)) {
+          symbolFailed.add(code)
+          toast.error(`Could not load the symbol for ${code}. Amounts are shown with the currency code.`)
+        }
+        return ''
+      }
+      const symbol = data?.symbol || ''
+      symbolCache.set(code, symbol)
+      return symbol
+    })
+  symbolRequests.set(code, request)
+  return request
+}
+
+// { code, symbol } of the current branch's base currency.
+export function useBranchCurrencyInfo() {
   const { currentBranch } = useContext(BranchContext) || {}
-  return (amount) => formatCurrency(Number(amount || 0), currentBranch?.base_currency || '')
+  const code = currentBranch?.base_currency || ''
+  const [symbol, setSymbol] = useState(() => (code ? symbolCache.get(code) || '' : ''))
+
+  useEffect(() => {
+    let cancelled = false
+    if (!code) {
+      setSymbol('')
+      return undefined
+    }
+    loadSymbol(code).then((value) => {
+      if (!cancelled) setSymbol(value)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [code])
+
+  return { code, symbol }
+}
+
+// amount -> "$1,234" style text in the branch currency.
+export function useMoney() {
+  const { code, symbol } = useBranchCurrencyInfo()
+  return (amount) => formatCurrency(Number(amount || 0), code, symbol)
+}
+
+// ---------------------------------------------------------------------------
+// Tax codes a purchase document may offer (active, valid on the date, purchase side).
+// ---------------------------------------------------------------------------
+
+export function usePurchaseTaxCodes(branchId, onDate) {
+  const [taxCodes, setTaxCodes] = useState([])
+  const [loading, setLoading] = useState(true)
+  const day = onDate ? String(onDate).slice(0, 10) : ''
+
+  useEffect(() => {
+    let cancelled = false
+    if (!branchId) {
+      setTaxCodes([])
+      setLoading(false)
+      return undefined
+    }
+    setLoading(true)
+    supabase
+      .rpc('get_selectable_tax_codes', { p_branch: branchId, p_direction: 'input', p_on_date: day || null })
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error) {
+          console.error('Could not load tax codes:', error)
+          toast.error(error.message || 'Could not load the tax codes.')
+          setTaxCodes([])
+        } else {
+          setTaxCodes(data || [])
+        }
+        setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [branchId, day])
+
+  return { taxCodes, loading }
+}
+
+// Tax on a base amount, to 2 decimals (the same rounding the database uses).
+export function calcTax(base, rate) {
+  return Math.round((Number(base || 0) * Number(rate || 0)) / 100 * 100) / 100
+}
+
+// ---------------------------------------------------------------------------
+// Paying accounts ("Paid from"): the branch's bank and cash accounts when Accounting
+// provides them. An empty list means the selector is not shown.
+// ---------------------------------------------------------------------------
+
+export function usePaymentAccounts(branchId) {
+  const [accounts, setAccounts] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    if (!branchId) {
+      setAccounts([])
+      setLoading(false)
+      return undefined
+    }
+    setLoading(true)
+    supabase.rpc('get_payment_accounts', { p_branch: branchId }).then(({ data, error }) => {
+      if (cancelled) return
+      if (error) {
+        console.error('Could not load the payment accounts:', error)
+        toast.error(error.message || 'Could not load the bank and cash accounts.')
+        setAccounts([])
+      } else {
+        setAccounts(Array.isArray(data) ? data : [])
+      }
+      setLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [branchId])
+
+  return { accounts, loading }
+}
+
+// The method codes the database accepts, with their labels.
+export const PAYMENT_METHODS = [
+  { value: 'bank_transfer', label: 'Bank transfer' },
+  { value: 'cash', label: 'Cash' },
+  { value: 'cheque', label: 'Cheque' },
+  { value: 'card', label: 'Card' },
+  { value: 'other', label: 'Other' },
+]
+
+export function methodLabel(value) {
+  return PAYMENT_METHODS.find((method) => method.value === value)?.label || value || '—'
 }
 
 export function todayISO() {

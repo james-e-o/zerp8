@@ -1,11 +1,14 @@
 'use client'
 
-import { useContext, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import PageHeader from '@/components/PageHeader'
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { useParams } from 'next/navigation'
 import { useProcurementContext } from './procurement-context'
+import { toast } from 'sonner'
+import supabase from '@/config/supabaseClient'
+import { formatCurrency } from '@/components/modules/procurement/dummy-data'
 
 // ----------------------------------------------------------------------
 // Procurement Overview
@@ -45,10 +48,41 @@ export default function ProcurementOverviewPage() {
   const { u, companyId, branchId } = useParams()
   const { currentBranch } = useContext(BranchContext)
   const { loading, rfqs, orders, receipts, bills } = useProcurementContext()
+  const branchCurrencyCode = currentBranch?.base_currency || ''
+  const [currencyRow, setCurrencyRow] = useState(null)
 
   const [activeTab, setActiveTab] = useState('rfqs')
 
   const basePath = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement`
+  const currencySymbol = currencyRow?.code === branchCurrencyCode ? currencyRow.symbol : ''
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadCurrencySymbol() {
+      const { data, error } = await supabase
+        .from('currencies')
+        .select('code, symbol')
+        .eq('code', branchCurrencyCode)
+        .maybeSingle()
+
+      if (cancelled) return
+      if (error) {
+        console.error('Failed to load branch currency symbol:', error)
+        toast.error('Could not load the branch currency symbol.', {
+          id: 'procurement-currency-symbol-error',
+        })
+        return
+      }
+
+      setCurrencyRow(data)
+    }
+
+    if (branchCurrencyCode) loadCurrencySymbol()
+    return () => {
+      cancelled = true
+    }
+  }, [branchCurrencyCode])
 
   const startOfMonth = useMemo(() => {
     const d = new Date()
@@ -113,7 +147,7 @@ export default function ProcurementOverviewPage() {
       orders: orders.slice(0, 10).map((row) => ({
         id: row.id,
         primary: `Purchase Order ${row.id}`,
-        secondary: `${row.status || 'Unknown'} · ${Number(row.total || 0).toLocaleString()}`,
+        secondary: `${row.status || 'Unknown'} · ${formatCurrency(row.total, branchCurrencyCode, currencySymbol)}`,
         timestamp: row.created_at,
       })),
 
@@ -127,11 +161,11 @@ export default function ProcurementOverviewPage() {
       bills: bills.slice(0, 10).map((row) => ({
         id: row.id,
         primary: `Bill ${row.id}`,
-        secondary: `${row.status || 'Unknown'} · Balance ${Number(row.balance || 0).toLocaleString()}`,
+        secondary: `${row.status || 'Unknown'} · Balance ${formatCurrency(row.balance, branchCurrencyCode, currencySymbol)}`,
         timestamp: row.created_at,
       })),
     }),
-    [rfqs, orders, receipts, bills, basePath]
+    [rfqs, orders, receipts, bills, basePath, branchCurrencyCode, currencySymbol]
   )
 
   const currentActivity = activity[activeTab] || []
@@ -155,7 +189,7 @@ export default function ProcurementOverviewPage() {
                 value={
                   loading
                     ? '—'
-                    : `${currentBranch?.base_currency || ''} ${stats.purchaseSpend.toLocaleString()}`
+                    : formatCurrency(stats.purchaseSpend, branchCurrencyCode, currencySymbol)
                 }
                 loading={loading}
               />
@@ -171,7 +205,7 @@ export default function ProcurementOverviewPage() {
                 value={
                   loading
                     ? '—'
-                    : `${currentBranch?.base_currency || ''} ${stats.outstandingBills.toLocaleString()}`
+                    : formatCurrency(stats.outstandingBills, branchCurrencyCode, currencySymbol)
                 }
                 loading={loading}
               />
@@ -297,7 +331,7 @@ export default function ProcurementOverviewPage() {
                 </p>
 
                 <p className="font-medium text-foreground">
-                  {currentBranch?.base_currency || '—'}
+                  {currencySymbol || branchCurrencyCode || '—'}
                 </p>
               </div>
 
@@ -319,7 +353,7 @@ export default function ProcurementOverviewPage() {
                 <p className="font-medium text-foreground">
                   {loading
                     ? '—'
-                    : `${currentBranch?.base_currency || ''} ${stats.outstandingBills.toLocaleString()}`}
+                    : formatCurrency(stats.outstandingBills, branchCurrencyCode, currencySymbol)}
                 </p>
               </div>
             </div>

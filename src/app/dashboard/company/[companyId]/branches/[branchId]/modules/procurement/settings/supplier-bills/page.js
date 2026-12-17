@@ -77,6 +77,22 @@ export default function SupplierBillsSettingsPage() {
             onCheckedChange={(checked) => patch('bills_require_receipt', checked)}
           />
         </div>
+
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium text-gray-800">Require a "Paid from" account on payments</p>
+            <p className="text-[11px] text-gray-500">
+              Only applies when Accounting is turned on for this branch. Off (default): a payment can
+              be saved without choosing a bank or cash account, and it is held on an unallocated
+              payments list until someone assigns one. On: choosing the account is required.
+            </p>
+          </div>
+          <Switch
+            checked={view.require_payment_account}
+            disabled={!editing}
+            onCheckedChange={(checked) => patch('require_payment_account', checked)}
+          />
+        </div>
       </section>
 
       <section className="space-y-4 rounded-lg border border-gray-200 p-4">

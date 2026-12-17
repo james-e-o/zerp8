@@ -28,6 +28,7 @@ import {
   formatDate,
   inputClass,
   messageOf,
+  methodLabel,
   useMoney,
 } from '@/components/modules/procurement/supplier-credit-shared'
 
@@ -51,6 +52,7 @@ export default function SupplierCreditDetailPage() {
   const [allocations, setAllocations] = useState([])
   const [refunds, setRefunds] = useState([])
   const [returns, setReturns] = useState([])
+  const [taxRows, setTaxRows] = useState([])
   const [bills, setBills] = useState([])
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
@@ -65,10 +67,10 @@ export default function SupplierCreditDetailPage() {
     setLoading(true)
     setErrorMessage('')
 
-    const [creditRes, allocRes, refundRes, returnRes, billRes] = await Promise.all([
+    const [creditRes, allocRes, refundRes, returnRes, billRes, taxRes] = await Promise.all([
       supabase
         .from('supplier_credits')
-        .select('id, kind, credit_number, credit_date, amount, applied_amount, refunded_amount, remaining_amount, status, notes, supplier')
+        .select('id, kind, credit_number, credit_date, amount, net_amount, tax_amount, applied_amount, refunded_amount, remaining_amount, status, notes, supplier, updated_at')
         .eq('id', creditId)
         .eq('branch', branchId)
         .maybeSingle(),
@@ -93,9 +95,14 @@ export default function SupplierCreditDetailPage() {
         .eq('branch', branchId)
         .in('status', ['unpaid', 'partially_paid'])
         .order('issued_at', { ascending: true }),
+      supabase
+        .from('supplier_credit_tax_lines')
+        .select('id, taxable_amount, rate, tax_amount, tax_info:tax_codes ( code )')
+        .eq('credit', creditId)
+        .order('created_at', { ascending: true }),
     ])
 
-    const failure = creditRes.error || allocRes.error || refundRes.error || returnRes.error || billRes.error
+    const failure = creditRes.error || allocRes.error || refundRes.error || returnRes.error || billRes.error || taxRes.error
     if (failure) {
       console.error('Failed to load credit:', failure)
       toast.error(failure.message || 'Could not load this credit.')
@@ -107,6 +114,7 @@ export default function SupplierCreditDetailPage() {
       setAllocations(allocRes.data || [])
       setRefunds(refundRes.data || [])
       setReturns(returnRes.data || [])
+      setTaxRows(taxRes.data || [])
       setBills(
         (billRes.data || [])
           .map((bill) => ({
@@ -249,11 +257,53 @@ export default function SupplierCreditDetailPage() {
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Total" value={money(credit.amount)} hint={formatDate(credit.credit_date)} />
+        <Stat label="Total (with tax)" value={money(credit.amount)} hint={formatDate(credit.credit_date)} />
         <Stat label="Applied to bills" value={money(credit.applied_amount)} />
         <Stat label="Refunded in cash" value={money(credit.refunded_amount)} />
         <Stat label="Remaining" value={money(isVoid ? 0 : credit.remaining_amount)} />
       </div>
+
+      {credit.kind !== 'advance' && (
+        <SectionCard title="Amount and tax">
+          <table className="w-full text-xs">
+            <thead className="bg-muted/50 text-[10px] text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 text-left font-medium">Tax code</th>
+                <th className="px-4 py-2 text-right font-medium">Amount before tax</th>
+                <th className="px-4 py-2 text-right font-medium">Tax</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {taxRows.length === 0 ? (
+                <tr>
+                  <td className="px-4 py-2 text-muted-foreground">No tax rows (recorded before tax codes)</td>
+                  <td className="px-4 py-2 text-right">{money(credit.net_amount ?? credit.amount)}</td>
+                  <td className="px-4 py-2 text-right">{money(credit.tax_amount || 0)}</td>
+                </tr>
+              ) : (
+                taxRows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="px-4 py-2">
+                      {row.tax_info?.code ? `${row.tax_info.code} (${Number(row.rate)}%)` : 'No tax'}
+                    </td>
+                    <td className="px-4 py-2 text-right">{money(row.taxable_amount)}</td>
+                    <td className="px-4 py-2 text-right">{money(row.tax_amount)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+            <tfoot className="border-t border-border text-xs">
+              <tr>
+                <td className="px-4 py-1.5 text-muted-foreground">Net, tax, total</td>
+                <td className="px-4 py-1.5 text-right">{money(credit.net_amount ?? credit.amount)}</td>
+                <td className="px-4 py-1.5 text-right font-medium">
+                  {money(credit.tax_amount || 0)} · {money(credit.amount)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </SectionCard>
+      )}
 
       {credit.notes && (
         <p className="whitespace-pre-wrap rounded-sm border border-border bg-card p-3 text-foreground">{credit.notes}</p>
@@ -351,7 +401,7 @@ export default function SupplierCreditDetailPage() {
               {refunds.map((refund) => (
                 <tr key={refund.id}>
                   <td className="px-4 py-2 text-muted-foreground">{formatDate(refund.refund_date)}</td>
-                  <td className="px-4 py-2">{refund.method || '—'}</td>
+                  <td className="px-4 py-2">{methodLabel(refund.method)}</td>
                   <td className="px-4 py-2 text-muted-foreground">{refund.reference || '—'}</td>
                   <td className="px-4 py-2 text-right">{money(refund.amount)}</td>
                 </tr>

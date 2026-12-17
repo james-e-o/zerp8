@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/sheet'
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import supabase from '@/config/supabaseClient'
-import { formatCurrency } from '@/components/modules/procurement/dummy-data'
+import { useMoney } from '@/components/modules/procurement/supplier-credit-shared'
 import { OrderStatusBadge } from '@/components/modules/procurement/purchase-orders-list-page'
 
 // Cancelling/editing is offered from 'open' - the order has been
@@ -44,6 +44,7 @@ export default function PurchaseOrderDetailPage() {
   const { u, companyId, branchId, orderId } = useParams()
   const router = useRouter()
   const { currentBranch } = useContext(BranchContext) || {}
+  const money = useMoney()
   const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/orders`
 
   const [order, setOrder] = useState(null)
@@ -283,7 +284,6 @@ export default function PurchaseOrderDetailPage() {
   // size or theme.
   const handleExportPdf = () => {
     if (!order) return
-    const currency = currentBranch?.base_currency || ''
     const doc = new jsPDF()
 
     doc.setFontSize(16)
@@ -307,10 +307,10 @@ export default function PurchaseOrderDetailPage() {
         item.variantLabel !== 'Default variant' ? `${item.productTitle} · ${item.variantLabel}` : item.productTitle,
         item.sku || '—',
         Number(item.quantity_ordered || 0).toLocaleString(),
-        formatCurrency(item.unit_cost_snapshot, currency),
-        formatCurrency(item.line_total, currency),
+        money(item.unit_cost_snapshot),
+        money(item.line_total),
       ]),
-      foot: [['', '', '', adjustments.length > 0 ? 'Ordered total' : 'Total', formatCurrency(total, currency)]],
+      foot: [['', '', '', adjustments.length > 0 ? 'Ordered total' : 'Total', money(total)]],
       styles: { fontSize: 9 },
       headStyles: { fillColor: [241, 245, 249], textColor: [30, 41, 59] },
       footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
@@ -326,12 +326,12 @@ export default function PurchaseOrderDetailPage() {
           `${item.variantLabel !== 'Default variant' ? `${item.productTitle} · ${item.variantLabel}` : item.productTitle} (${ADJUSTMENT_LABELS[item.adjustment_kind] || 'Adjustment'})`,
           item.sku || '—',
           Number(item.quantity_ordered || 0).toLocaleString(),
-          formatCurrency(item.unit_cost_snapshot, currency),
-          formatCurrency(item.line_total, currency),
+          money(item.unit_cost_snapshot),
+          money(item.line_total),
         ]),
         foot: [
-          ['', '', '', 'Adjustments total', formatCurrency(adjustmentsTotal, currency)],
-          ['', '', '', 'Order total', formatCurrency(total + adjustmentsTotal, currency)],
+          ['', '', '', 'Adjustments total', money(adjustmentsTotal)],
+          ['', '', '', 'Order total', money(total + adjustmentsTotal)],
         ],
         styles: { fontSize: 9 },
         headStyles: { fillColor: [241, 245, 249], textColor: [30, 41, 59] },
@@ -696,10 +696,10 @@ export default function PurchaseOrderDetailPage() {
                     </td>
                     <td className="px-4 py-2 text-right text-foreground">{Number(item.quantity_returned || 0).toLocaleString()}</td>
                     <td className="px-4 py-2 text-right text-foreground">
-                      {formatCurrency(item.unit_cost_snapshot, currentBranch?.base_currency || '')}
+                      {money(item.unit_cost_snapshot)}
                     </td>
                     <td className="px-4 py-2 text-right font-medium text-foreground">
-                      {formatCurrency(item.line_total, currentBranch?.base_currency || '')}
+                      {money(item.line_total)}
                     </td>
                   </tr>
                 ))}
@@ -708,7 +708,7 @@ export default function PurchaseOrderDetailPage() {
                 <tr>
                   <th colSpan={7} className="px-4 py-3 text-right text-xs font-semibold text-foreground">Total</th>
                   <td className="px-4 py-3 text-right text-xs font-semibold text-foreground">
-                    {formatCurrency(total, currentBranch?.base_currency || '')}
+                    {money(total)}
                   </td>
                 </tr>
               </tfoot>
@@ -762,10 +762,10 @@ export default function PurchaseOrderDetailPage() {
                     </td>
                     <td className="px-4 py-2 text-right text-foreground">{Number(item.quantity_returned || 0).toLocaleString()}</td>
                     <td className="px-4 py-2 text-right text-foreground">
-                      {formatCurrency(item.unit_cost_snapshot, currentBranch?.base_currency || '')}
+                      {money(item.unit_cost_snapshot)}
                     </td>
                     <td className="px-4 py-2 text-right font-medium text-foreground">
-                      {formatCurrency(item.line_total, currentBranch?.base_currency || '')}
+                      {money(item.line_total)}
                     </td>
                   </tr>
                 ))}
@@ -774,13 +774,13 @@ export default function PurchaseOrderDetailPage() {
                 <tr>
                   <th colSpan={7} className="px-4 py-2 text-right text-xs font-semibold text-foreground">Adjustments total</th>
                   <td className="px-4 py-2 text-right text-xs font-semibold text-foreground">
-                    {formatCurrency(adjustmentsTotal, currentBranch?.base_currency || '')}
+                    {money(adjustmentsTotal)}
                   </td>
                 </tr>
                 <tr>
                   <th colSpan={7} className="px-4 py-2 text-right text-xs font-semibold text-foreground">Order total incl. adjustments</th>
                   <td className="px-4 py-2 text-right text-xs font-semibold text-foreground">
-                    {formatCurrency(total + adjustmentsTotal, currentBranch?.base_currency || '')}
+                    {money(total + adjustmentsTotal)}
                   </td>
                 </tr>
               </tfoot>

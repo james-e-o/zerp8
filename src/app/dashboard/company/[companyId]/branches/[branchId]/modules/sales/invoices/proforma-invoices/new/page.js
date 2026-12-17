@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import ProformaLineItemsTable, { proformaLineNet } from '@/components/modules/sales/proforma-line-items-table'
 import { toDateInput, useMoney, useSalesSettings } from '@/components/modules/sales/quotation-shared'
+import { describeDiscount, promotionState } from '@/components/modules/sales/promotion-shared'
 
 // Used by proforma-invoices/new/page.js and proforma-invoices/[proformaId]/edit/page.js (two pages, so it stays a component).
 //
@@ -21,6 +22,7 @@ import { toDateInput, useMoney, useSalesSettings } from '@/components/modules/sa
 // (per line and/or on the whole pro forma, as an amount or a percentage). VAT follows the order.
 // To change a product or a price, change the sales order (cancel the pro forma first if it uses that line).
 const NONE = '__none__'
+const NO_PROMOTION = '__no_promotion__'
 
 export default function ProformaForm({ proformaId = null }) {
   const router = useRouter()
@@ -40,6 +42,8 @@ export default function ProformaForm({ proformaId = null }) {
   const [validUntil, setValidUntil] = useState('')
   const [discountType, setDiscountType] = useState('amount')
   const [discountValue, setDiscountValue] = useState('0')
+  const [promotionId, setPromotionId] = useState('')
+  const [promotions, setPromotions] = useState([])
   const [notes, setNotes] = useState('')
   const [saved, setSaved] = useState(null) // what an edited pro forma already holds
   const [loading, setLoading] = useState(Boolean(proformaId))
@@ -88,7 +92,7 @@ export default function ProformaForm({ proformaId = null }) {
     async function load() {
       const { data, error } = await supabase
         .from('proforma_invoices')
-        .select(`id, proforma_number, status, sales_order, valid_until, discount_type, discount_value, notes,
+        .select(`id, proforma_number, status, sales_order, valid_until, discount_type, discount_value, promotion, notes,
                  lines:proforma_invoice_line_items ( sales_order_line_item, quantity, discount_type, discount_value )`)
         .eq('id', proformaId)
         .eq('branch', branchId)
@@ -113,6 +117,7 @@ export default function ProformaForm({ proformaId = null }) {
         setValidUntil(toDateInput(data.valid_until))
         setDiscountType(data.discount_type || 'amount')
         setDiscountValue(String(Number(data.discount_value || 0)))
+        setPromotionId(data.promotion || '')
         setNotes(data.notes || '')
       }
       setLoading(false)
@@ -171,14 +176,37 @@ export default function ProformaForm({ proformaId = null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId, branchId, saved])
 
+  // Promotions that can be picked today (a promotion discounts the whole document).
+  useEffect(() => {
+    if (!branchId) return
+    supabase
+      .from('sales_promotions')
+      .select('id, name, code, kind, value, starts_on, ends_on, min_invoice_amount, is_active')
+      .eq('branch', branchId)
+      .eq('is_active', true)
+      .then(({ data, error }) => {
+        if (error) {
+          console.error('Failed to load promotions:', error)
+          toast.error(error.message || 'Could not load promotions.')
+          return
+        }
+        setPromotions((data || []).filter((entry) => promotionState(entry) === 'running'))
+      })
+  }, [branchId])
+
+  const promotion = promotions.find((entry) => entry.id === promotionId) || null
+  const promotionChoices = promotions
+  const effectiveType = promotion ? promotion.kind : discountType
+  const effectiveValue = promotion ? Number(promotion.value) : Number(discountValue || 0)
+
   const totals = useMemo(() => {
     const subtotal = rows.reduce((sum, row) => sum + proformaLineNet(row), 0)
-    const value = Math.max(0, Number(discountValue || 0))
-    const discount = discountType === 'percentage' ? Math.round(subtotal * Math.min(100, value)) / 100 : Math.min(subtotal, value)
+    const value = Math.max(0, effectiveValue)
+    const discount = effectiveType === 'percentage' ? Math.round(subtotal * Math.min(100, value)) / 100 : Math.min(subtotal, value)
     const taxable = Math.max(subtotal - discount, 0)
     const vat = order?.apply_vat ? Math.round(taxable * Number(order.vat_rate || 0)) / 100 : 0
     return { subtotal, discount, vat, total: taxable + vat }
-  }, [rows, discountType, discountValue, order])
+  }, [rows, effectiveType, effectiveValue, order])
 
   const firstProblem = () => {
     if (!order) return 'Choose the order first.'
@@ -186,7 +214,9 @@ export default function ProformaForm({ proformaId = null }) {
     if (filled.length === 0) return 'Enter a quantity on at least one line.'
     const over = filled.find((row) => Number(row.qty) > row.left)
     if (over) return `Only ${over.left} of ${over.description} is left to bill.`
-    if (Number(discountValue || 0) < 0 || (discountType === 'percentage' && Number(discountValue || 0) > 100)) return 'Check the discount.'
+    if (promotion && filled.some((row) => Number(row.discountValue || 0) > 0)) return 'A promotion applies to the whole pro forma. Remove the discounts on individual lines.'
+    if (promotion && promotion.min_invoice_amount != null && totals.subtotal < Number(promotion.min_invoice_amount)) return `The promotion ${promotion.name} needs a pro forma of at least ${money(promotion.min_invoice_amount)}.`
+    if (!promotion && (Number(discountValue || 0) < 0 || (discountType === 'percentage' && Number(discountValue || 0) > 100))) return 'Check the discount.'
     return ''
   }
 
@@ -198,7 +228,7 @@ export default function ProformaForm({ proformaId = null }) {
     const { data, error } = await supabase.rpc('save_proforma_from_order', {
       p_order: orderId,
       p_proforma: proformaId,
-      p_header: { valid_until: validUntil || null, notes, discount_type: discountType, discount_value: Number(discountValue || 0) },
+      p_header: { valid_until: validUntil || null, notes, discount_type: effectiveType, discount_value: effectiveValue, promotion: promotionId || null },
       p_lines: rows
         .filter((row) => Number(row.qty || 0) > 0)
         .map((row) => ({ order_line: row.id, quantity: Number(row.qty), discount_type: row.discountType || 'amount', discount_value: Number(row.discountValue || 0) })),
@@ -268,12 +298,23 @@ export default function ProformaForm({ proformaId = null }) {
           <div className="flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-800">
               <span>Discount on the whole pro forma</span>
-              <Select value={discountType} onValueChange={setDiscountType}>
+              <Select value={promotion ? promotion.kind : discountType} onValueChange={setDiscountType} disabled={Boolean(promotion)}>
                 <SelectTrigger className="h-7 w-20 bg-white px-2 text-[11px]"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="amount">Amount</SelectItem><SelectItem value="percentage">Percent</SelectItem></SelectContent>
               </Select>
-              <Input type="number" min="0" value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} className="h-7 w-20 bg-white px-2 text-[11px]" />
+              <Input type="number" min="0" value={promotion ? String(Number(promotion.value)) : discountValue} disabled={Boolean(promotion)} onChange={(event) => setDiscountValue(event.target.value)} className="h-7 w-20 bg-white px-2 text-[11px]" />
             </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-800">
+                <span>Promotion</span>
+                <Select value={promotionId || NO_PROMOTION} onValueChange={(value) => setPromotionId(value === NO_PROMOTION ? '' : value)}>
+                  <SelectTrigger className="h-7 w-56 bg-white px-2 text-[11px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_PROMOTION}>No promotion</SelectItem>
+                    {promotionChoices.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name} ({describeDiscount(entry, money)})</SelectItem>)}
+                  </SelectContent>
+                </Select>
+            </div>
+            {promotion && <p className="text-[11px] text-muted-foreground">The promotion discounts the whole pro forma, so line discounts and a manual discount are switched off.</p>}
             {order && (
               <p className="text-[11px] text-gray-600">
                 {order.apply_vat ? `VAT ${Number(order.vat_rate).toFixed(1)}% applies (set on the order).` : 'No VAT (set on the order).'}

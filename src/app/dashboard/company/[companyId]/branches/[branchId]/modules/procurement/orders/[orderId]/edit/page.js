@@ -8,6 +8,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { toast } from 'sonner'
 import supabase from '@/config/supabaseClient'
 
 // An 'open' order (created internally) or a 'sent' one (actually
@@ -59,7 +60,10 @@ export default function EditPurchaseOrderPage() {
         }
       } catch (loadError) {
         console.error('Failed to load purchase order for editing:', loadError)
-        if (!cancelled) setErrorMessage(loadError.message || 'Could not load this purchase order.')
+        if (!cancelled) {
+          setErrorMessage(loadError.message || 'Could not load this purchase order.')
+          toast.error(loadError.message || 'Could not load this purchase order.')
+        }
       } finally {
         if (!cancelled) setIsLoading(false)
       }
@@ -78,6 +82,7 @@ export default function EditPurchaseOrderPage() {
 
     if (!title.trim()) {
       setErrorMessage('Give this order a title before saving.')
+      toast.error('Give this order a title before saving.')
       return
     }
 
@@ -96,10 +101,12 @@ export default function EditPurchaseOrderPage() {
         .in('status', EDITABLE_STATUSES)
 
       if (error) throw error
+      toast.success('Purchase order saved')
       router.push(`${base}/${orderId}`)
     } catch (saveError) {
       console.error('Failed to save purchase order:', saveError)
       setErrorMessage(saveError.message || 'Could not save this purchase order.')
+      toast.error(saveError.message || 'Could not save this purchase order.')
     } finally {
       setIsSaving(false)
     }

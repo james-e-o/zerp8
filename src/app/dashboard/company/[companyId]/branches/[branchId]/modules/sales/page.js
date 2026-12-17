@@ -6,6 +6,8 @@ import PageHeader from '@/components/PageHeader'
 import supabase from '@/config/supabaseClient'
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { useParams } from 'next/navigation'
+import { formatCurrency } from '@/components/modules/procurement/dummy-data'
+import { useBranchCurrencySymbol } from '@/components/modules/sales/branch-currency'
 
 // ----------------------------------------------------------------------
 // Sales Overview
@@ -39,6 +41,8 @@ const ACTIVITY_TABS = [
 export default function SalesOverviewPage() {
   const { u, companyId, branchId } = useParams()
   const { currentBranch } = useContext(BranchContext)
+  const branchCurrencyCode = currentBranch?.base_currency || ''
+  const currencySymbol = useBranchCurrencySymbol(branchCurrencyCode)
 
   const [loading, setLoading] = useState(true)
 
@@ -173,14 +177,17 @@ export default function SalesOverviewPage() {
           orders: orderRows.slice(0, 10).map((row) => ({
             id: row.id,
             primary: `Order ${row.id}`,
-            secondary: `${row.status || 'Unknown'} · ${Number(row.total || 0).toLocaleString()}`,
+            secondary: row.status || 'Unknown',
+            amount: Number(row.total || 0),
             timestamp: row.created_at,
           })),
 
           invoices: invoiceRows.slice(0, 10).map((row) => ({
             id: row.id,
             primary: `Invoice ${row.id}`,
-            secondary: `${row.status || 'Unknown'} · Balance ${Number(row.balance || 0).toLocaleString()}`,
+            secondary: row.status || 'Unknown',
+            amount: Number(row.balance || 0),
+            amountLabel: 'Balance',
             timestamp: row.created_at,
           })),
 
@@ -194,7 +201,8 @@ export default function SalesOverviewPage() {
           payments: paymentRows.slice(0, 10).map((row) => ({
             id: row.id,
             primary: `Payment ${row.id}`,
-            secondary: Number(row.amount || 0).toLocaleString(),
+            secondary: '',
+            amount: Number(row.amount || 0),
             timestamp: row.created_at,
           })),
         })
@@ -229,7 +237,7 @@ export default function SalesOverviewPage() {
                 value={
                   loading
                     ? '—'
-                    : `${currentBranch?.base_currency || ''} ${stats.salesThisMonth.toLocaleString()}`
+                    : formatCurrency(stats.salesThisMonth, branchCurrencyCode, currencySymbol)
                 }
                 loading={loading}
               />
@@ -245,7 +253,7 @@ export default function SalesOverviewPage() {
                 value={
                   loading
                     ? '—'
-                    : `${currentBranch?.base_currency || ''} ${stats.receivables.toLocaleString()}`
+                    : formatCurrency(stats.receivables, branchCurrencyCode, currencySymbol)
                 }
                 loading={loading}
               />
@@ -331,21 +339,27 @@ export default function SalesOverviewPage() {
                   </thead>
 
                   <tbody className="divide-y divide-border">
-                    {currentActivity.map((event) => (
-                      <tr key={event.id}>
-                        <td className="px-4 py-2 text-foreground font-medium">
-                          {event.primary}
-                        </td>
+                    {currentActivity.map((event) => {
+                      const amountDetail = event.amount === undefined
+                        ? ''
+                        : `${event.amountLabel ? `${event.amountLabel} ` : ''}${formatCurrency(event.amount, branchCurrencyCode, currencySymbol)}`
 
-                        <td className="px-4 py-2 text-muted-foreground">
-                          {event.secondary}
-                        </td>
+                      return (
+                        <tr key={event.id}>
+                          <td className="px-4 py-2 text-foreground font-medium">
+                            {event.primary}
+                          </td>
 
-                        <td className="px-4 py-2 text-right text-muted-foreground">
-                          {new Date(event.timestamp).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
+                          <td className="px-4 py-2 text-muted-foreground">
+                            {[event.secondary, amountDetail].filter(Boolean).join(' · ')}
+                          </td>
+
+                          <td className="px-4 py-2 text-right text-muted-foreground">
+                            {new Date(event.timestamp).toLocaleString()}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               )}
@@ -366,7 +380,7 @@ export default function SalesOverviewPage() {
                 </p>
 
                 <p className="font-medium text-foreground">
-                  {currentBranch?.base_currency || '—'}
+                  {currencySymbol || branchCurrencyCode || '—'}
                 </p>
               </div>
 
@@ -388,7 +402,7 @@ export default function SalesOverviewPage() {
                 <p className="font-medium text-foreground">
                   {loading
                     ? '—'
-                    : `${currentBranch?.base_currency || ''} ${stats.receivables.toLocaleString()}`}
+                    : formatCurrency(stats.receivables, branchCurrencyCode, currencySymbol)}
                 </p>
               </div>
             </div>

@@ -27,7 +27,12 @@ import {
 } from '@/components/ui/alert-dialog'
 
 import supabase from '@/config/supabaseClient'
-import { formatNaira } from '@/components/modules/sales/dummy-data'
+import {
+  PAYMENT_METHODS,
+  methodLabel,
+  useMoney,
+  usePaymentAccounts,
+} from '@/components/modules/procurement/supplier-credit-shared'
 import { useVariantNames } from '@/components/modules/procurement/purchase-catalog'
 import StatusBadge from '@/components/modules/sales/status-badge'
 import { AttachmentList } from '@/components/company-file-uploader'
@@ -153,6 +158,8 @@ export default function PurchaseBillDetailPage() {
   const router = useRouter()
   const { u, companyId, branchId, billId } = useParams()
   const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/bills`
+  const money = useMoney()
+  const { accounts: paymentAccounts } = usePaymentAccounts(branchId)
 
   const [bill, setBill] = useState(null)
   const [lineItems, setLineItems] = useState([])
@@ -172,6 +179,7 @@ export default function PurchaseBillDetailPage() {
   const [paymentDate, setPaymentDate] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('')
   const [paymentReference, setPaymentReference] = useState('')
+  const [paymentAccount, setPaymentAccount] = useState('')
   const [recordingPayment, setRecordingPayment] = useState(false)
   const [paymentError, setPaymentError] = useState('')
 
@@ -209,7 +217,7 @@ export default function PurchaseBillDetailPage() {
         supabase
           .from('purchase_bills_view')
           .select(
-            `id, bill_number, effective_status, issued_at, due_date, total, subtotal, tax, paid, credit_applied,
+            `id, bill_number, effective_status, issued_at, due_date, total, subtotal, tax, tax_is_legacy, paid, credit_applied,
              supplier_reference, notes, approval_request,
              supplier:suppliers(id, name),
              purchase_order:purchase_orders(id, order_number),
@@ -220,7 +228,7 @@ export default function PurchaseBillDetailPage() {
           .single(),
         supabase
           .from('purchase_bill_line_items')
-          .select('id, description_snapshot, quantity, unit_price_snapshot, line_total, variant, purchase_order_line_item, is_unlisted, unlisted_note')
+          .select('id, description_snapshot, quantity, unit_price_snapshot, line_total, variant, purchase_order_line_item, is_unlisted, unlisted_note, tax_code, tax_rate, tax_amount, tax_info:tax_codes(code)')
           .eq('purchase_bill', billId),
         supabase
           .from('purchase_bill_payments')
@@ -351,6 +359,7 @@ export default function PurchaseBillDetailPage() {
       p_paid_at: paymentDate || new Date().toISOString(),
       p_method: paymentMethod || null,
       p_reference: paymentReference || null,
+      p_bank_account: paymentAccount || null,
     })
     setRecordingPayment(false)
 
@@ -367,6 +376,7 @@ export default function PurchaseBillDetailPage() {
     setPaymentDate('')
     setPaymentMethod('')
     setPaymentReference('')
+    setPaymentAccount('')
     load()
   }
 
@@ -429,12 +439,29 @@ export default function PurchaseBillDetailPage() {
     return <p className="p-6 text-xs text-red-600">{loadError || 'Bill not found.'}</p>
   }
 
+  const formatTaxAmount = (value) => money(Number(value || 0))
   const isPending = bill.effective_status === 'pending_approval'
   const creditApplied = Number(bill.credit_applied || 0)
   const owed = Number(bill.total || 0) - Number(bill.paid || 0) - creditApplied
+  // Lines not linked to an order line yet: not posted to the accounts and not payable (tax included).
   const unpayable = lineItems
     .filter((line) => line.is_unlisted)
-    .reduce((sum, line) => sum + Number(line.line_total || 0), 0)
+    .reduce((sum, line) => sum + Number(line.line_total || 0) + Number(line.tax_amount || 0), 0)
+  // Tax by code, for the footer. An old bill with one typed tax figure shows it as legacy tax.
+  const taxByCode = Object.values(
+    lineItems
+      .filter((line) => line.tax_code && Number(line.tax_amount || 0) > 0)
+      .reduce((groups, line) => {
+        const key = line.tax_code
+        groups[key] = groups[key] || {
+          key,
+          label: `${line.tax_info?.code || 'Tax'} (${Number(line.tax_rate || 0)}%)`,
+          amount: 0,
+        }
+        groups[key].amount += Number(line.tax_amount || 0)
+        return groups
+      }, {})
+  )
   // What can be paid (or credited) right now: what is owed, less the amount for
   // items that are not in the catalog yet.
   const balance = Math.max(owed - unpayable, 0)
@@ -646,28 +673,28 @@ export default function PurchaseBillDetailPage() {
             </div>
             <div>
               <p className="text-[10px] text-gray-500">Total</p>
-              <p className="text-xs font-medium text-gray-900">{formatNaira(bill.total)}</p>
+              <p className="text-xs font-medium text-gray-900">{money(bill.total)}</p>
             </div>
             <div>
               <p className="text-[10px] text-gray-500">Paid</p>
-              <p className="text-xs text-gray-800">{formatNaira(bill.paid || 0)}</p>
+              <p className="text-xs text-gray-800">{money(bill.paid || 0)}</p>
             </div>
             {creditApplied > 0 && (
               <div>
                 <p className="text-[10px] text-gray-500">Credit applied</p>
-                <p className="text-xs text-gray-800">{formatNaira(creditApplied)}</p>
+                <p className="text-xs text-gray-800">{money(creditApplied)}</p>
               </div>
             )}
             {unpayable > 0 && (
               <div>
-                <p className="text-[10px] text-red-700">Unpayable</p>
-                <p className="text-xs font-medium text-red-700">{formatNaira(unpayable)}</p>
+                <p className="text-[10px] text-red-700">Not yet posted</p>
+                <p className="text-xs font-medium text-red-700">{money(unpayable)}</p>
               </div>
             )}
             <div>
               <p className="text-[10px] text-gray-500">{unpayable > 0 ? 'Payable now' : 'Balance'}</p>
               <p className={`text-xs font-medium ${balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
-                {formatNaira(balance)}
+                {money(balance)}
               </p>
             </div>
           </div>
@@ -684,6 +711,7 @@ export default function PurchaseBillDetailPage() {
                     <th className="px-2.5 py-1.5 text-right">In quarantine</th>
                     <th className="px-2.5 py-1.5 text-right">Returned</th>
                     <th className="px-2.5 py-1.5 text-right">Unit price</th>
+                    <th className="px-2.5 py-1.5 text-left">Tax</th>
                     <th className="px-2.5 py-1.5 text-right">Line total</th>
                   </tr>
                 </thead>
@@ -734,23 +762,47 @@ export default function PurchaseBillDetailPage() {
                         {line.is_unlisted ? '—' : line.returned.toLocaleString()}
                       </td>
                       <td className="px-2.5 py-1 text-right text-gray-600">
-                        {formatNaira(line.unit_price_snapshot)}
+                        {money(line.unit_price_snapshot)}
+                      </td>
+                      <td className="px-2.5 py-1 text-gray-600">
+                        {line.tax_code
+                          ? `${line.tax_info?.code || 'Tax'} (${Number(line.tax_rate || 0)}%) · ${formatTaxAmount(line.tax_amount)}`
+                          : '—'}
                       </td>
                       <td className="px-2.5 py-1 text-right font-medium text-gray-800">
-                        {formatNaira(line.line_total)}
+                        {money(line.line_total)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot className="border-t border-gray-200 text-[11px]">
                   <tr>
-                    <td colSpan={6} className="px-2.5 py-1 text-right text-gray-500">Subtotal</td>
-                    <td className="px-2.5 py-1 text-right text-gray-700">{formatNaira(bill.subtotal)}</td>
+                    <td colSpan={7} className="px-2.5 py-1 text-right text-gray-500">Subtotal</td>
+                    <td className="px-2.5 py-1 text-right text-gray-700">{money(bill.subtotal)}</td>
                   </tr>
-                  <tr>
-                    <td colSpan={6} className="px-2.5 py-1 text-right text-gray-500">Tax</td>
-                    <td className="px-2.5 py-1 text-right text-gray-700">{formatNaira(bill.tax)}</td>
-                  </tr>
+                  {bill.tax_is_legacy ? (
+                    <tr>
+                      <td colSpan={7} className="px-2.5 py-1 text-right text-gray-500">
+                        Tax
+                        <span className="ml-1.5 rounded-sm bg-amber-100 px-1.5 py-0.5 text-[9px] font-medium text-amber-800">
+                          Legacy tax
+                        </span>
+                      </td>
+                      <td className="px-2.5 py-1 text-right text-gray-700">{money(bill.tax)}</td>
+                    </tr>
+                  ) : taxByCode.length > 0 ? (
+                    taxByCode.map((row) => (
+                      <tr key={row.key}>
+                        <td colSpan={7} className="px-2.5 py-1 text-right text-gray-500">{row.label}</td>
+                        <td className="px-2.5 py-1 text-right text-gray-700">{money(row.amount)}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={7} className="px-2.5 py-1 text-right text-gray-500">Tax</td>
+                      <td className="px-2.5 py-1 text-right text-gray-700">{money(0)}</td>
+                    </tr>
+                  )}
                 </tfoot>
               </table>
             </div>
@@ -782,7 +834,7 @@ export default function PurchaseBillDetailPage() {
                           <td className="px-2.5 py-1.5 text-gray-500">
                             {new Date(row.created_at).toLocaleDateString()}
                           </td>
-                          <td className="px-2.5 py-1.5 text-right text-gray-800">- {formatNaira(row.amount)}</td>
+                          <td className="px-2.5 py-1.5 text-right text-gray-800">- {money(row.amount)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -805,7 +857,7 @@ export default function PurchaseBillDetailPage() {
                       <option value="">Choose a credit...</option>
                       {creditOptions.map((credit) => (
                         <option key={credit.id} value={credit.id}>
-                          {credit.credit_number} - {formatNaira(credit.remaining_amount)} left
+                          {credit.credit_number} - {money(credit.remaining_amount)} left
                         </option>
                       ))}
                     </select>
@@ -864,10 +916,10 @@ export default function PurchaseBillDetailPage() {
                         <td className="px-2.5 py-1 text-gray-700">
                           {new Date(payment.paid_at).toLocaleDateString()}
                         </td>
-                        <td className="px-2.5 py-1 text-gray-700">{payment.method || '—'}</td>
+                        <td className="px-2.5 py-1 text-gray-700">{methodLabel(payment.method)}</td>
                         <td className="px-2.5 py-1 text-gray-700">{payment.reference || '—'}</td>
                         <td className="px-2.5 py-1 text-right font-medium text-gray-800">
-                          {formatNaira(payment.amount)}
+                          {money(payment.amount)}
                         </td>
                       </tr>
                     ))}
@@ -896,7 +948,7 @@ export default function PurchaseBillDetailPage() {
                     className="mt-0.5 h-7 w-full text-xs"
                   />
                   <span className="mt-0.5 block text-[10px] font-normal text-gray-400">
-                    Payable now: {formatNaira(balance)} (a part-payment is fine)
+                    Payable now: {money(balance)} (a part-payment is fine)
                   </span>
                 </label>
 
@@ -917,11 +969,11 @@ export default function PurchaseBillDetailPage() {
                       <SelectValue placeholder="Select a method" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="bank_transfer">Bank transfer</SelectItem>
-                      <SelectItem value="cash">Cash</SelectItem>
-                      <SelectItem value="cheque">Cheque</SelectItem>
-                      <SelectItem value="card">Card</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
+                      {PAYMENT_METHODS.map((method) => (
+                        <SelectItem key={method.value} value={method.value}>
+                          {method.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </label>
@@ -935,6 +987,27 @@ export default function PurchaseBillDetailPage() {
                     className="mt-0.5 h-7 w-full text-xs"
                   />
                 </label>
+
+                {paymentAccounts.length > 0 && (
+                  <label className="col-span-2 block text-[11px] font-medium text-gray-700">
+                    Paid from
+                    <Select value={paymentAccount} onValueChange={setPaymentAccount}>
+                      <SelectTrigger className="mt-0.5 h-7 w-full text-xs">
+                        <SelectValue placeholder="Choose the bank or cash account" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {paymentAccounts.map((account) => (
+                          <SelectItem key={account.id} value={account.id}>
+                            {account.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <span className="mt-0.5 block text-[10px] font-normal text-gray-400">
+                      Leave empty and the payment goes to Unallocated payments until you assign an account.
+                    </span>
+                  </label>
+                )}
               </div>
 
               <Button type="submit" className="h-6 bg-core text-xs text-white" disabled={recordingPayment}>

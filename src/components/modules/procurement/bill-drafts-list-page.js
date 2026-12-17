@@ -4,6 +4,18 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
 // ASSUMPTION: adjust to your actual Supabase client path.
 import supabase from '@/config/supabaseClient'
@@ -25,6 +37,7 @@ export default function BillDraftsListPage({ title, description }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
+  const [pendingDelete, setPendingDelete] = useState(null) // the draft waiting for confirmation
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -34,8 +47,13 @@ export default function BillDraftsListPage({ title, description }) {
       .eq('branch', branchId)
       .order('updated_at', { ascending: false })
 
-    if (loadError) setError(loadError.message)
-    else setError('')
+    if (loadError) {
+      console.error('Could not load the drafts:', loadError)
+      setError(loadError.message)
+      toast.error(loadError.message || 'Could not load the draft bills.')
+    } else {
+      setError('')
+    }
     setDrafts(data || [])
     setLoading(false)
   }, [branchId])
@@ -45,7 +63,7 @@ export default function BillDraftsListPage({ title, description }) {
   }, [load])
 
   async function handleDelete(draft) {
-    if (!window.confirm('Delete this draft and its attached files? This cannot be undone.')) return
+    setPendingDelete(null)
     setBusyId(draft.id)
     setError('')
 
@@ -53,7 +71,9 @@ export default function BillDraftsListPage({ title, description }) {
       p_draft: draft.id,
     })
     if (rpcError) {
+      console.error('Could not delete the draft:', rpcError)
       setError(rpcError.message)
+      toast.error(rpcError.message || 'Could not delete this draft.')
       setBusyId(null)
       return
     }
@@ -61,9 +81,13 @@ export default function BillDraftsListPage({ title, description }) {
     if (Array.isArray(paths) && paths.length > 0) {
       const { error: removeError } = await supabase.storage.from(COMPANY_FILES_BUCKET).remove(paths)
       // A failure here only leaves orphan files; the scheduled cleanup removes them.
-      if (removeError) console.error('Draft files not removed from storage:', removeError)
+      if (removeError) {
+        console.error('Draft files not removed from storage:', removeError)
+        toast.warning('The draft was deleted, but some of its files could not be removed. They will be cleaned up later.')
+      }
     }
 
+    toast.success('Draft deleted.')
     setBusyId(null)
     load()
   }
@@ -123,7 +147,7 @@ export default function BillDraftsListPage({ title, description }) {
                       <button
                         type="button"
                         disabled={busyId === draft.id}
-                        onClick={() => handleDelete(draft)}
+                        onClick={() => setPendingDelete(draft)}
                         className="text-gray-400 hover:text-red-600 disabled:opacity-50"
                         aria-label="Delete draft"
                       >
@@ -137,6 +161,26 @@ export default function BillDraftsListPage({ title, description }) {
           </table>
         </div>
       )}
+
+      <AlertDialog open={Boolean(pendingDelete)} onOpenChange={(open) => !open && setPendingDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base">Delete this draft?</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs">
+              The draft and its attached files are deleted. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-7 text-xs">Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className="h-7 bg-red-600 text-xs text-white hover:bg-red-700"
+              onClick={() => pendingDelete && handleDelete(pendingDelete)}
+            >
+              Delete draft
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

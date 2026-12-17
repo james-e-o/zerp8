@@ -17,7 +17,9 @@ import {
   inputClass,
   messageOf,
   todayISO,
+  PAYMENT_METHODS,
   useMoney,
+  usePaymentAccounts,
 } from '@/components/modules/procurement/supplier-credit-shared'
 
 // suppliers/[supplierId]/refunds/new/page.js
@@ -31,13 +33,14 @@ import {
 // The content is wrapped in <Suspense> below because it uses useSearchParams(),
 // which Next.js requires to sit inside a Suspense boundary.
 
-const METHODS = ['Bank transfer', 'Cash', 'Cheque', 'Card', 'Other']
+// Method values are the same codes the payment pages use (bank_transfer, cash, cheque, card, other).
 
 function SupplierRefundFormContent() {
   const { u, companyId, branchId, supplierId } = useParams()
   const router = useRouter()
   const searchParams = useSearchParams()
   const money = useMoney()
+  const { accounts: paymentAccounts } = usePaymentAccounts(branchId)
   const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/suppliers/${supplierId}`
 
   const [supplier, setSupplier] = useState(null)
@@ -47,7 +50,9 @@ function SupplierRefundFormContent() {
   const [creditId, setCreditId] = useState(searchParams.get('credit') || '')
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayISO())
-  const [method, setMethod] = useState(METHODS[0])
+  const [method, setMethod] = useState(PAYMENT_METHODS[0].value)
+  const [bankAccount, setBankAccount] = useState('')
+  const [bankAccountTouched, setBankAccountTouched] = useState(false)
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
   const [picked, setPicked] = useState({})
@@ -115,6 +120,14 @@ function SupplierRefundFormContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supplierId, branchId])
 
+  // Suggest the account that fits the method until the person picks one themselves.
+  useEffect(() => {
+    if (bankAccountTouched || paymentAccounts.length === 0) return
+    const wantedKind = method === 'cash' ? 'cash' : 'bank'
+    const suggestion = paymentAccounts.find((account) => account.kind === wantedKind)
+    setBankAccount(suggestion ? suggestion.id : '')
+  }, [method, paymentAccounts, bankAccountTouched])
+
   const pickedTotal = useMemo(
     () => Object.values(picked).reduce((sum, value) => sum + Number(value || 0), 0),
     [picked]
@@ -161,13 +174,14 @@ function SupplierRefundFormContent() {
       p_supplier: supplierId,
       p_refund_date: date,
       p_amount: total,
-      p_method: method,
+      p_method: method || null,
       p_reference: reference.trim() || null,
       p_credit: creditId || null,
       p_returns: Object.entries(isAdvanceRefund ? {} : picked)
         .filter(([, value]) => Number(value) > 0)
         .map(([id, value]) => ({ return: id, amount: Number(value) })),
       p_notes: notes.trim() || null,
+      p_bank_account: bankAccount || null,
     })
     setSaving(false)
 
@@ -223,11 +237,29 @@ function SupplierRefundFormContent() {
           <label className="block">
             <span className="text-[10px] text-muted-foreground">How</span>
             <select value={method} onChange={(event) => setMethod(event.target.value)} className={`${inputClass} mt-1`}>
-              {METHODS.map((item) => (
-                <option key={item} value={item}>{item}</option>
+              {PAYMENT_METHODS.map((item) => (
+                <option key={item.value} value={item.value}>{item.label}</option>
               ))}
             </select>
           </label>
+          {paymentAccounts.length > 0 && (
+            <label className="block">
+              <span className="text-[10px] text-muted-foreground">Paid into</span>
+              <select
+                value={bankAccount}
+                onChange={(event) => {
+                  setBankAccountTouched(true)
+                  setBankAccount(event.target.value)
+                }}
+                className={`${inputClass} mt-1`}
+              >
+                <option value="">Not chosen (goes to Unallocated payments)</option>
+                {paymentAccounts.map((account) => (
+                  <option key={account.id} value={account.id}>{account.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="block">
             <span className="text-[10px] text-muted-foreground">Reference</span>
             <Input value={reference} onChange={(event) => setReference(event.target.value)} className="mt-1 h-8 text-xs" placeholder="Transfer / cheque number" />

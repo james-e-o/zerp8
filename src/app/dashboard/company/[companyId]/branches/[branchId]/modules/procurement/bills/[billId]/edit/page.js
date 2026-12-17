@@ -8,9 +8,26 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
 import supabase from '@/config/supabaseClient'
-import { formatNaira } from '@/components/modules/sales/dummy-data'
+import { calcTax, useMoney, usePurchaseTaxCodes } from '@/components/modules/procurement/supplier-credit-shared'
 import { useVariantNames } from '@/components/modules/procurement/purchase-catalog'
 
 // Edit a supplier bill: route .../procurement/bills/[billId]/edit
@@ -21,8 +38,15 @@ import { useVariantNames } from '@/components/modules/procurement/purchase-catal
 //   unpaid / overdue / pending approval, nothing paid, no credit applied
 //        (saving a pending bill withdraws its old approval request; if the
 //        price is still outside tolerance a fresh request is opened)
-//        -> everything: reference, dates, tax, notes, and each line's
-//           quantity and price (lines can also be removed).
+//        -> everything: reference, dates, notes, and each line's quantity,
+//           price and tax code (lines can also be removed).
+//        Only changes that affect posting (lines, quantities, prices, tax codes,
+//        the bill date) are a real amendment: they ask for a reason and a
+//        confirmation, and while Accounting is active the posted entry is
+//        reversed and the corrected one posted in the same save. The supplier
+//        reference, notes and due date save on their own.
+//        Tax is chosen per line. An old bill with one typed tax figure keeps it
+//        ("legacy tax") until its lines are given tax codes.
 //   partially paid, or any credit applied
 //        -> only supplier reference, dates and notes. Money has already been
 //           applied to the bill's total, so the amounts are locked.
@@ -51,12 +75,28 @@ export default function EditBillPage() {
   const [supplierReference, setSupplierReference] = useState('')
   const [billDate, setBillDate] = useState('')
   const [dueDate, setDueDate] = useState('')
-  const [tax, setTax] = useState('')
   const [notes, setNotes] = useState('')
+  const [reason, setReason] = useState('')
+  const [original, setOriginal] = useState({ billDate: '', lines: {} }) // what the page loaded, to see what changed
+  const [storedCodes, setStoredCodes] = useState([]) // tax codes already on the bill, even if no longer selectable
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [submitError, setSubmitError] = useState('')
+  const [submitErrorState, setSubmitErrorState] = useState('')
+  // Every error shown inline is also shown as a toast.
+  const setSubmitError = (message) => {
+    setSubmitErrorState(message)
+    if (message) toast.error(message)
+  }
+  const submitError = submitErrorState
+  const money = useMoney()
 
   const { names: variantNames } = useVariantNames(lines.map((line) => line.variant).filter(Boolean))
+  const { taxCodes } = usePurchaseTaxCodes(branchId, billDate)
+  // Codes on offer: the ones valid on the bill date, plus any the bill already carries.
+  const taxOptions = useMemo(() => {
+    const seen = new Set(taxCodes.map((code) => code.id))
+    return [...taxCodes, ...storedCodes.filter((code) => !seen.has(code.id))]
+  }, [taxCodes, storedCodes])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -66,14 +106,14 @@ export default function EditBillPage() {
       supabase
         .from('purchase_bills_view')
         .select(
-          'id, bill_number, effective_status, issued_at, due_date, total, subtotal, tax, paid, credit_applied, supplier_reference, notes, supplier:suppliers(id, name), purchase_order:purchase_orders(id, order_number)'
+          'id, bill_number, effective_status, issued_at, due_date, total, subtotal, tax, tax_is_legacy, updated_at, paid, credit_applied, supplier_reference, notes, supplier:suppliers(id, name), purchase_order:purchase_orders(id, order_number)'
         )
         .eq('id', billId)
         .eq('branch', branchId)
         .single(),
       supabase
         .from('purchase_bill_line_items')
-        .select('id, description_snapshot, quantity, unit_price_snapshot, variant, purchase_order_line_item, purchase_receipt_hold, is_unlisted, unlisted_note')
+        .select('id, description_snapshot, quantity, unit_price_snapshot, variant, purchase_order_line_item, purchase_receipt_hold, is_unlisted, unlisted_note, tax_code, tax_rate, tax_amount')
         .eq('purchase_bill', billId),
     ])
 
@@ -83,6 +123,22 @@ export default function EditBillPage() {
       setLoadError(billError?.message || lineError?.message || 'Bill not found.')
       setLoading(false)
       return
+    }
+
+    // Tax codes the bill already carries (they may have been switched off since).
+    const usedCodeIds = [...new Set((lineData || []).map((l) => l.tax_code).filter(Boolean))]
+    if (usedCodeIds.length) {
+      const { data: usedCodes, error: usedCodesError } = await supabase
+        .from('tax_codes')
+        .select('id, code, rate')
+        .in('id', usedCodeIds)
+      if (usedCodesError) {
+        console.error('Could not read the tax codes on this bill:', usedCodesError)
+        toast.error(usedCodesError.message || 'Could not read the tax codes on this bill.')
+      }
+      setStoredCodes(usedCodes || [])
+    } else {
+      setStoredCodes([])
     }
 
     const poLineIds = (lineData || []).map((l) => l.purchase_order_line_item).filter(Boolean)
@@ -104,10 +160,9 @@ export default function EditBillPage() {
     setSupplierReference(billData.supplier_reference || '')
     setBillDate(toDateInput(billData.issued_at))
     setDueDate(toDateInput(billData.due_date))
-    setTax(billData.tax ?? '')
     setNotes(billData.notes || '')
-    setLines(
-      (lineData || []).map((l) => {
+    setReason('')
+    const loadedLines = (lineData || []).map((l) => {
         const current = Number(l.quantity || 0)
         if (l.is_unlisted) {
           return {
@@ -122,6 +177,7 @@ export default function EditBillPage() {
             price: String(l.unit_price_snapshot ?? ''),
             cap: Number.POSITIVE_INFINITY,
             removed: false,
+            taxChoice: l.tax_code || 'none',
           }
         }
         const isHold = Boolean(l.purchase_receipt_hold)
@@ -144,9 +200,19 @@ export default function EditBillPage() {
           price: String(l.unit_price_snapshot ?? ''),
           cap,
           removed: false,
+          taxChoice: l.tax_code || 'none',
         }
       })
-    )
+    setLines(loadedLines)
+    setOriginal({
+      billDate: toDateInput(billData.issued_at),
+      lines: Object.fromEntries(
+        loadedLines.map((line) => [
+          line.id,
+          { quantity: Number(line.quantity), price: Number(line.price), taxChoice: line.taxChoice, description: line.description, note: line.note || '' },
+        ])
+      ),
+    })
     setLoading(false)
   }, [billId, branchId])
 
@@ -163,54 +229,105 @@ export default function EditBillPage() {
       lines.map((line) => {
         const quantity = Number(line.quantity || 0)
         const price = Number(line.price || 0)
+        const total = line.removed ? 0 : quantity * price
+        const taxCode = line.taxChoice === 'none' ? null : taxOptions.find((code) => code.id === line.taxChoice) || null
         return {
           ...line,
           q: quantity,
           p: price,
-          total: line.removed ? 0 : quantity * price,
+          total,
+          taxCode,
+          taxAmount: calcTax(total, taxCode?.rate),
           over: !line.removed && quantity > line.cap,
         }
       }),
-    [lines]
+    [lines, taxOptions]
   )
 
   const subtotal = computed.reduce((sum, line) => sum + line.total, 0)
-  const total = amountsLocked ? Number(bill?.total || 0) : subtotal + Number(tax || 0)
+  // An old bill keeps its one typed tax figure until a line is given a tax code.
+  const anyCodeChosen = computed.some((line) => !line.removed && line.taxCode)
+  const keepsLegacyTax = Boolean(bill?.tax_is_legacy) && !anyCodeChosen
+  const taxTotal = amountsLocked || keepsLegacyTax
+    ? Number(bill?.tax || 0)
+    : Math.round(computed.reduce((sum, line) => sum + (line.removed ? 0 : line.taxAmount), 0) * 100) / 100
+  const taxByCode = Object.values(
+    computed
+      .filter((line) => !line.removed && line.taxCode && line.taxAmount > 0)
+      .reduce((groups, line) => {
+        const id = line.taxCode.id
+        groups[id] = groups[id] || { id, label: `${line.taxCode.code} (${Number(line.taxCode.rate)}%)`, amount: 0 }
+        groups[id].amount += line.taxAmount
+        return groups
+      }, {})
+  ).map((row) => ({ ...row, amount: Math.round(row.amount * 100) / 100 }))
+  const total = amountsLocked ? Number(bill?.total || 0) : subtotal + taxTotal
   const hasOver = computed.some((line) => line.over)
-  const unpayableTotal = computed.filter((line) => line.kind === 'unlisted').reduce((sum, line) => sum + line.total, 0)
+  const unpayableTotal = computed
+    .filter((line) => line.kind === 'unlisted' && !line.removed)
+    .reduce((sum, line) => sum + line.total + line.taxAmount, 0)
   const activeLines = computed.filter((line) => !line.removed)
 
   const updateLine = (id, patch) =>
     setLines((prev) => prev.map((line) => (line.id === id ? { ...line, ...patch } : line)))
 
-  const handleSave = async () => {
-    setSubmitError('')
+  // What differs from the loaded bill. Only lines, quantities, prices, tax codes and the bill
+  // date affect posting; reference, notes and due date do not.
+  const linesChanged =
+    !amountsLocked &&
+    computed.some((line) => {
+      const before = original.lines[line.id]
+      if (!before) return true
+      return (
+        line.removed ||
+        line.q !== before.quantity ||
+        line.p !== before.price ||
+        line.taxChoice !== before.taxChoice ||
+        (line.kind === 'unlisted' && (line.description !== before.description || String(line.note || '') !== before.note))
+      )
+    })
+  const billDateChanged = billDate !== original.billDate
+  const postingChanged = linesChanged || billDateChanged
+  const removedCount = computed.filter((line) => line.removed).length
 
-    if (!amountsLocked) {
-      if (activeLines.length === 0) {
-        setSubmitError('A bill needs at least one line. To remove the whole bill, cancel it instead.')
-        toast.error('A bill needs at least one line. To remove the whole bill, cancel it instead.')
-        return
-      }
+  const validateChanges = () => {
+    if (!amountsLocked && linesChanged) {
+      if (activeLines.length === 0) return 'A bill needs at least one line. To remove the whole bill, cancel it instead.'
       if (activeLines.some((line) => !(line.q > 0))) {
-        setSubmitError('Every line needs a quantity above zero. Remove the line if it is not on this bill.')
-        toast.error('Every line needs a quantity above zero. Remove the line if it is not on this bill.')
-        return
+        return 'Every line needs a quantity above zero. Remove the line if it is not on this bill.'
       }
       const badUnlisted = activeLines.find(
         (line) => line.kind === 'unlisted' && (!line.description.trim() || String(line.note || '').trim().length < 10)
       )
-      if (badUnlisted) {
-        const message = 'An item that is not in the catalog needs a name and a note of at least 10 characters.'
-        setSubmitError(message)
-        toast.error(message)
-        return
-      }
-      if (hasOver) {
-        setSubmitError('One or more lines bill more than what is left to bill. Fix the lines shown in red.')
-        toast.error('One or more lines bill more than what is left to bill. Fix the lines shown in red.')
-        return
-      }
+      if (badUnlisted) return 'An item that is not in the catalog needs a name and a note of at least 10 characters.'
+      if (hasOver) return 'One or more lines bill more than what is left to bill. Fix the lines shown in red.'
+    }
+    return ''
+  }
+
+  // Save changes: a change that affects posting asks for confirmation first.
+  const handleSaveClick = () => {
+    setSubmitError('')
+    const problem = validateChanges()
+    if (problem) {
+      setSubmitError(problem)
+      return
+    }
+    if (postingChanged) {
+      setConfirmOpen(true)
+      return
+    }
+    handleSave()
+  }
+
+  const handleSave = async () => {
+    setSubmitError('')
+    setConfirmOpen(false)
+
+    const problem = validateChanges()
+    if (problem) {
+      setSubmitError(problem)
+      return
     }
 
     setSaving(true)
@@ -220,9 +337,12 @@ export default function EditBillPage() {
       p_supplier_reference: supplierReference || null,
       p_bill_date: billDate || null,
       p_due_date: dueDate || null,
-      p_tax: amountsLocked ? Number(bill.tax || 0) : Number(tax || 0),
       p_notes: notes || null,
-      p_line_items: amountsLocked
+      p_reason: reason.trim() || null,
+      // The bill as this page loaded it: if somebody saved it since, the database refuses.
+      p_expected_updated_at: bill.updated_at || null,
+      // No lines sent = header only (reference, dates, notes). Lines are sent only when they changed.
+      p_line_items: amountsLocked || !linesChanged
         ? null
         : activeLines.map((line) => ({
             ...(line.kind === 'unlisted' ? { unlisted: true, unlisted_note: String(line.note || '').trim() } : {}),
@@ -232,7 +352,7 @@ export default function EditBillPage() {
             description_snapshot: line.description,
             quantity: line.q,
             unit_price_snapshot: line.p,
-            line_total: line.total,
+            tax_code: line.taxCode?.id || null,
           })),
     }
 
@@ -295,7 +415,7 @@ export default function EditBillPage() {
             type="button"
             className="h-6 bg-core text-xs text-white hover:bg-core/90"
             disabled={saving || (!amountsLocked && hasOver)}
-            onClick={handleSave}
+            onClick={handleSaveClick}
           >
             {saving ? 'Saving...' : 'Save changes'}
           </Button>
@@ -334,12 +454,13 @@ export default function EditBillPage() {
       <div className="space-y-2">
         <h2 className="text-sm font-semibold text-gray-800">Line items</h2>
         <div className="overflow-x-auto rounded-lg border border-gray-200">
-          <table className="w-full min-w-[720px] text-xs">
+          <table className="w-full min-w-[820px] text-xs">
             <thead className="bg-gray-50 text-[11px] text-gray-600">
               <tr>
                 <th className="px-3 py-2 text-left">Item</th>
                 <th className="px-3 py-2 text-right">Quantity</th>
                 <th className="px-3 py-2 text-right">Price</th>
+                <th className="px-3 py-2 text-left">Tax</th>
                 <th className="px-3 py-2 text-right">Line total</th>
                 {!amountsLocked && <th className="w-9 px-3 py-2" />}
               </tr>
@@ -406,7 +527,7 @@ export default function EditBillPage() {
                   </td>
                   <td className="px-3 py-2 text-right">
                     {amountsLocked ? (
-                      formatNaira(line.p)
+                      money(line.p)
                     ) : (
                       <Input
                         type="number"
@@ -419,8 +540,33 @@ export default function EditBillPage() {
                       />
                     )}
                   </td>
+                  <td className="px-3 py-2">
+                    {amountsLocked ? (
+                      <span className="text-gray-700">
+                        {line.taxCode ? `${line.taxCode.code} (${Number(line.taxCode.rate)}%)` : 'No tax'}
+                      </span>
+                    ) : (
+                      <Select
+                        value={line.taxChoice}
+                        onValueChange={(value) => updateLine(line.id, { taxChoice: value })}
+                        disabled={line.removed}
+                      >
+                        <SelectTrigger className="h-7 w-32 text-xs">
+                          <SelectValue placeholder="No tax" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No tax</SelectItem>
+                          {taxOptions.map((code) => (
+                            <SelectItem key={code.id} value={code.id}>
+                              {code.code} · {Number(code.rate)}%
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-right font-medium text-gray-800">
-                    {amountsLocked ? formatNaira(line.q * line.p) : line.removed ? '—' : formatNaira(line.total)}
+                    {amountsLocked ? money(line.q * line.p) : line.removed ? '—' : money(line.total)}
                   </td>
                   {!amountsLocked && (
                     <td className="px-3 py-2">
@@ -450,28 +596,46 @@ export default function EditBillPage() {
       <div className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3 sm:grid-cols-3 sm:items-end sm:gap-4">
         <div>
           <p className="text-xs font-medium text-gray-700">Subtotal</p>
-          <p className="mt-1 text-sm text-gray-800">{formatNaira(amountsLocked ? Number(bill.subtotal || 0) : subtotal)}</p>
+          <p className="mt-1 text-sm text-gray-800">{money(amountsLocked ? Number(bill.subtotal || 0) : subtotal)}</p>
         </div>
-        <label className="text-xs font-medium text-gray-700">
-          Tax / VAT
-          {amountsLocked ? (
-            <p className="mt-1 text-sm font-normal text-gray-800">{formatNaira(Number(bill.tax || 0))}</p>
+        <div>
+          <p className="text-xs font-medium text-gray-700">
+            Tax
+            {(amountsLocked || keepsLegacyTax) && bill.tax_is_legacy && (
+              <span className="ml-1.5 rounded-sm bg-amber-100 px-1.5 py-0.5 text-[9px] font-medium text-amber-800">
+                Legacy tax
+              </span>
+            )}
+          </p>
+          {amountsLocked || keepsLegacyTax ? (
+            <div>
+              <p className="mt-1 text-sm text-gray-800">{money(Number(bill.tax || 0))}</p>
+              {bill.tax_is_legacy && (
+                <p className="mt-0.5 text-[10px] leading-4 text-gray-500">
+                  {amountsLocked
+                    ? 'One tax figure typed on this bill before tax codes existed.'
+                    : 'One tax figure typed on this bill before tax codes existed. Choose a tax code on the lines to replace it.'}
+                </p>
+              )}
+            </div>
+          ) : taxByCode.length === 0 ? (
+            <p className="mt-1 text-sm text-gray-800">{money(0)}</p>
           ) : (
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              value={tax}
-              onChange={(event) => setTax(event.target.value)}
-              className="mt-1 h-auto w-full bg-white text-sm"
-            />
+            <div className="mt-1 space-y-0.5">
+              {taxByCode.map((row) => (
+                <p key={row.id} className="flex justify-between gap-3 text-sm text-gray-800">
+                  <span>{row.label}</span>
+                  <span>{money(row.amount)}</span>
+                </p>
+              ))}
+            </div>
           )}
-        </label>
+        </div>
         <div className="flex flex-col gap-0.5 border-t border-gray-200 pt-3 sm:border-t-0 sm:pt-0 sm:text-right">
           <span className="text-xs font-medium text-gray-700">Total</span>
-          <span className="text-xl font-bold tracking-tight text-slate-900">{formatNaira(total)}</span>
+          <span className="text-xl font-bold tracking-tight text-slate-900">{money(total)}</span>
           {unpayableTotal > 0 && (
-            <span className="text-xs font-medium text-red-700">Unpayable: {formatNaira(unpayableTotal)}</span>
+            <span className="text-xs font-medium text-red-700">Not yet posted: {money(unpayableTotal)}</span>
           )}
         </div>
       </div>
@@ -484,6 +648,55 @@ export default function EditBillPage() {
           className="mt-1 min-h-24 bg-white text-xs"
         />
       </label>
+
+      {postingChanged && (
+        <label className="text-xs font-medium text-gray-700">
+          Reason for the change
+          <Textarea
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="Why the lines, prices, tax or bill date are being changed. Kept on the bill's history."
+            className="mt-1 min-h-16 bg-white text-xs"
+          />
+          <span className="mt-1 block text-[11px] font-normal leading-4 text-gray-500">
+            Required while Accounting is active, because the posted entry for this bill is reversed and the
+            corrected one is posted when you save.
+          </span>
+        </label>
+      )}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base">Save these changes to {bill.bill_number}?</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs">
+              These changes affect what is posted for this bill. While Accounting is active, the posted entry is
+              reversed and the corrected entry is posted together, when you press Save. Nothing changes until then.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-1 text-xs text-gray-700">
+            <p>
+              Total: {money(Number(bill.total || 0))} → <span className="font-semibold">{money(total)}</span>
+            </p>
+            <p>
+              Tax: {money(Number(bill.tax || 0))} → <span className="font-semibold">{money(taxTotal)}</span>
+            </p>
+            {removedCount > 0 && <p>{removedCount} line{removedCount === 1 ? '' : 's'} removed.</p>}
+            {billDateChanged && <p>Bill date: {original.billDate || '—'} → {billDate || '—'}</p>}
+            {reason.trim() ? <p>Reason: {reason.trim()}</p> : <p className="text-amber-700">No reason entered.</p>}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-7 text-xs">Go back</AlertDialogCancel>
+            <AlertDialogAction
+              className="h-7 bg-core text-xs text-white hover:bg-core/90"
+              disabled={saving}
+              onClick={handleSave}
+            >
+              Save changes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

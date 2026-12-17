@@ -4,7 +4,8 @@ import { useContext, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 
 import supabase from '@/config/supabaseClient'
-import { formatCurrency } from '@/components/modules/procurement/dummy-data'
+import { toast } from 'sonner'
+import { useMoney } from '@/components/modules/procurement/supplier-credit-shared'
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 
 const ORDER_STATUS_STYLES = {
@@ -39,6 +40,7 @@ export default function PurchaseOrdersListPage({
 }) {
   const { u, companyId, branchId } = useParams()
   const { currentBranch } = useContext(BranchContext) || {}
+  const money = useMoney()
   const router = useRouter()
   const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/orders`
   const isDraftTab = status === 'draft'
@@ -63,7 +65,10 @@ export default function PurchaseOrdersListPage({
           .order('updated_at', { ascending: false })
 
         if (!cancelled) {
-          if (error) setErrorMessage('Failed to load purchase order drafts.')
+          if (error) {
+            setErrorMessage('Failed to load purchase order drafts.')
+            toast.error('Failed to load purchase order drafts.')
+          }
           else setDrafts(data || [])
           setLoading(false)
         }
@@ -90,6 +95,7 @@ export default function PurchaseOrdersListPage({
 
       if (error) {
         setErrorMessage('Failed to load purchase orders.')
+        toast.error('Failed to load purchase orders.')
       } else {
         setOrders((data || []).map((order) => ({
           ...order,
@@ -206,7 +212,7 @@ export default function PurchaseOrdersListPage({
                     {order.expected_delivery_date || '—'}
                   </td>
                   <td className="px-3 py-2 text-right text-gray-900">
-                    {formatCurrency(order.total || 0, currentBranch?.base_currency || '')}
+                    {money(order.total || 0)}
                   </td>
                   <td className="px-3 py-2">
                     <OrderStatusBadge status={order.status} />

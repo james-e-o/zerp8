@@ -35,7 +35,7 @@ import {
 } from '@/components/ui/alert-dialog'
 
 import supabase from '@/config/supabaseClient'
-import { formatNaira } from '@/components/modules/sales/dummy-data'
+import { calcTax, useMoney, usePurchaseTaxCodes } from '@/components/modules/procurement/supplier-credit-shared'
 import {
   usePurchaseOrdersForBilling,
   useReceiptsForPurchaseOrder,
@@ -147,19 +147,40 @@ function FileMedia({ file }) {
 // On mobile the large file preview is hidden; only the file name/status
 // row and the thumbnail strip are shown.
 
+// A purchase tax code picker for one bill line. "No tax" is a real choice; a line the user
+// has not touched follows the branch's default purchase tax code (when one is set).
+function TaxSelect({ value, onChange, taxCodes, disabled }) {
+  return (
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger className="h-7 w-32 text-xs">
+        <SelectValue placeholder="No tax" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="none">No tax</SelectItem>
+        {taxCodes.map((code) => (
+          <SelectItem key={code.id} value={code.id}>
+            {code.code} · {Number(code.rate)}%
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 export default function BillForm() {
   const router = useRouter()
   const { u, companyId, branchId } = useParams()
   const searchParams = useSearchParams()
   const draftParam = searchParams.get('draft') // open an existing draft: .../bills/new?draft=<id>
   const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/bills`
+  const money = useMoney()
 
   const [purchaseOrderId, setPurchaseOrderId] = useState('')
   const [receiptId, setReceiptId] = useState('') // optional, informational
   const [supplierReference, setSupplierReference] = useState('')
   const [billDate, setBillDate] = useState('')
   const [dueDate, setDueDate] = useState('')
-  const [tax, setTax] = useState('')
+  const [taxChoice, setTaxChoice] = useState({}) // { [line key]: tax code id | 'none' }; no entry = the branch's default purchase code
   const [notes, setNotes] = useState('')
   const [lineQuantities, setLineQuantities] = useState({}) // { [poLineItemId]: quantity }
   const [linePrices, setLinePrices] = useState({}) // { [poLineItemId]: billing price (blank = use estimated) }
@@ -212,6 +233,15 @@ export default function BillForm() {
   } = usePurchaseOrdersForBilling(branchId)
   const { receipts, loading: receiptsLoading } = useReceiptsForPurchaseOrder(purchaseOrderId)
   const { balance, loading: balanceLoading } = usePoPurchaseBalance(purchaseOrderId)
+  // Tax codes this bill may use (purchase side, valid on the bill date). Tax is chosen per line.
+  const { taxCodes } = usePurchaseTaxCodes(branchId, billDate)
+  const defaultTaxId = taxCodes.find((code) => code.is_default_input)?.id || 'none'
+  const taxChoiceFor = (key) => taxChoice[key] ?? defaultTaxId
+  const taxCodeFor = (key) => {
+    const choice = taxChoice[key] ?? defaultTaxId
+    return choice === 'none' ? null : taxCodes.find((code) => code.id === choice) || null
+  }
+  const setTaxFor = (key, value) => setTaxChoice((prev) => ({ ...prev, [key]: value }))
 
   const selectedOrder = orders.find((order) => order.id === purchaseOrderId)
   const poLineItems = selectedOrder?.purchase_order_line_items || []
@@ -307,6 +337,8 @@ export default function BillForm() {
           const receiptCost = Number(hold.purchase_receipt_line_items?.unit_cost_snapshot || 0)
           const hasPrice = priceRaw !== undefined && priceRaw !== ''
           const unitPrice = hasPrice ? Number(priceRaw) : receiptCost
+          const lineTotal = isSelected ? quantity * unitPrice : 0
+          const taxCode = taxCodeFor(hold.id)
           return {
             ...hold,
             billable,
@@ -316,10 +348,12 @@ export default function BillForm() {
             unitPrice,
             overLimit: isSelected && quantity > billable,
             displayName: variantNames[hold.variant]?.display || '',
-            lineTotal: isSelected ? quantity * unitPrice : 0,
+            lineTotal,
+            taxCode,
+            taxAmount: calcTax(lineTotal, taxCode?.rate),
           }
         }),
-    [holds, selectedExtras, extraQuantities, extraPrices, variantNames]
+    [holds, selectedExtras, extraQuantities, extraPrices, variantNames, taxChoice, taxCodes]
   )
 
   // Extras still held in quarantine: received, but not billable yet.
@@ -347,6 +381,7 @@ export default function BillForm() {
     setExtraQuantities({})
     setExtraPrices({})
     setUnlistedItems([])
+    setTaxChoice({})
 
     // A new bill starts with every line that can still be billed selected, at
     // its full remaining quantity (ordered minus already billed). The user
@@ -396,7 +431,12 @@ export default function BillForm() {
       setSupplierReference(payload.supplierReference || '')
       setBillDate(payload.billDate || '')
       setDueDate(payload.dueDate || '')
-      setTax(payload.tax ?? '')
+      setTaxChoice(payload.taxChoice || {})
+      if (Number(payload.tax || 0) > 0) {
+        toast.warning(
+          'This draft had a typed tax amount, which bills no longer use. Choose a tax code on each line instead.'
+        )
+      }
       setNotes(payload.notes || '')
       setPendingDraft(payload)
       setDraftLoading(false)
@@ -467,6 +507,8 @@ export default function BillForm() {
         )
         const fullyBilled = billable === 0
         const overLimit = isSelected && quantity > billable
+        const lineTotal = isSelected ? quantity * unitPrice : 0
+        const taxCode = taxCodeFor(line.id)
 
         // Paying ahead of delivery is allowed, but flagged: how much of this
         // bill's quantity is NOT yet covered by received goods.
@@ -490,10 +532,12 @@ export default function BillForm() {
             quarantinedByLine[line.id] || 0
           ),
           displayName: variantNames[line.variant]?.display || '',
-          lineTotal: isSelected ? quantity * unitPrice : 0,
+          lineTotal,
+          taxCode,
+          taxAmount: calcTax(lineTotal, taxCode?.rate),
         }
       }),
-    [poLineItems, lineQuantities, linePrices, selectedLines, variantNames, quarantinedByLine]
+    [poLineItems, lineQuantities, linePrices, selectedLines, variantNames, quarantinedByLine, taxChoice, taxCodes]
   )
 
   // After a purchase order is picked on a NEW bill, scroll down to the totals
@@ -540,9 +584,21 @@ export default function BillForm() {
   const unlistedRows = unlistedItems.map((item) => {
     const quantity = Number(item.quantity || 0)
     const price = Number(item.price || 0)
-    return { ...item, quantityNumber: quantity, priceNumber: price, lineTotal: quantity * price }
+    const lineTotal = quantity * price
+    const taxCode = taxCodeFor(item.key)
+    return {
+      ...item,
+      quantityNumber: quantity,
+      priceNumber: price,
+      lineTotal,
+      taxCode,
+      taxAmount: calcTax(lineTotal, taxCode?.rate),
+    }
   })
   const unlistedTotal = unlistedRows.reduce((sum, item) => sum + item.lineTotal, 0)
+  const unlistedTax = unlistedRows.reduce((sum, item) => sum + item.taxAmount, 0)
+  // What the supplier charges for these items, tax included. Not posted until they are linked to the order.
+  const unlistedGross = unlistedTotal + unlistedTax
   const addUnlisted = () =>
     setUnlistedItems((prev) => [
       ...prev,
@@ -572,10 +628,21 @@ export default function BillForm() {
     billableLines.reduce((sum, line) => sum + line.lineTotal, 0) +
     extraLines.reduce((sum, line) => sum + line.lineTotal, 0) +
     unlistedTotal
-  const total = subtotal + Number(tax || 0)
+  // Tax is worked out per line from its tax code. The server repeats the same sum when it saves.
+  const taxRows = [...billableLines, ...extraLines, ...unlistedRows].filter((line) => line.taxCode && line.taxAmount > 0)
+  const taxTotal = Math.round(taxRows.reduce((sum, line) => sum + line.taxAmount, 0) * 100) / 100
+  const taxByCode = Object.values(
+    taxRows.reduce((groups, line) => {
+      const id = line.taxCode.id
+      groups[id] = groups[id] || { id, label: `${line.taxCode.code} (${Number(line.taxCode.rate)}%)`, amount: 0 }
+      groups[id].amount += line.taxAmount
+      return groups
+    }, {})
+  ).map((row) => ({ ...row, amount: Math.round(row.amount * 100) / 100 }))
+  const total = subtotal + taxTotal
   // How much of this bill the supplier's advance would cover when it is saved.
   // Items not in the catalog are unpayable, so they are left out.
-  const payableTotal = Math.max(total - unlistedTotal, 0)
+  const payableTotal = Math.max(total - unlistedGross, 0)
   const advanceCovered = useAdvance ? Math.min(advanceAvailable, payableTotal) : 0
   const leftToPay = Math.max(payableTotal - advanceCovered, 0)
   const hasAnySelected =
@@ -667,7 +734,7 @@ export default function BillForm() {
       supplierReference,
       billDate,
       dueDate,
-      tax,
+      taxChoice,
       notes,
       selectedLines,
       lineQuantities,
@@ -786,7 +853,7 @@ export default function BillForm() {
           line.displayName || line.product_variants?.variant_label || line.product_variants?.sku || '',
         quantity: line.quantity,
         unit_price_snapshot: line.unitPrice,
-        line_total: line.lineTotal,
+        tax_code: line.taxCode?.id || null,
       }))
 
     // Accepted extras are billed against the receipt hold, not an order line.
@@ -797,7 +864,7 @@ export default function BillForm() {
         description_snapshot: line.displayName || '',
         quantity: line.quantity,
         unit_price_snapshot: line.unitPrice,
-        line_total: line.lineTotal,
+        tax_code: line.taxCode?.id || null,
       })
     })
 
@@ -810,7 +877,7 @@ export default function BillForm() {
         description_snapshot: item.name.trim(),
         quantity: item.quantityNumber,
         unit_price_snapshot: item.priceNumber,
-        line_total: item.lineTotal,
+        tax_code: item.taxCode?.id || null,
       })
     })
 
@@ -822,8 +889,6 @@ export default function BillForm() {
       p_supplier_reference: supplierReference || null,
       p_bill_date: billDate || null,
       p_due_date: dueDate || null,
-      p_subtotal: subtotal,
-      p_tax: Number(tax || 0),
       p_notes: notes || null,
       p_line_items: lineItems,
       p_status: submitStatus,
@@ -881,7 +946,7 @@ export default function BillForm() {
           `The supplier advance was not applied (${advanceError.message}). You can apply it from the bill page.`
         )
       } else if (Number(advanceResult?.applied || 0) > 0) {
-        noticeLines.push(`${formatNaira(advanceResult.applied)} of the supplier advance was applied to this bill.`)
+        noticeLines.push(`${money(advanceResult.applied)} of the supplier advance was applied to this bill.`)
       } else if (advanceResult?.reason) {
         noticeLines.push(`The supplier advance was not applied: ${advanceResult.reason}.`)
       }
@@ -889,7 +954,7 @@ export default function BillForm() {
 
     if (unlistedRows.length > 0) {
       noticeLines.push(
-        `${formatNaira(unlistedTotal)} of this bill is for items that are not in the catalog. It cannot be paid until the product is created and added to the order.`
+        `${money(unlistedGross)} of this bill is for items that are not in the catalog. It is not posted to the accounts and cannot be paid until the product is created and added to the order.`
       )
     }
 
@@ -1242,23 +1307,23 @@ export default function BillForm() {
                   <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-5">
                     <div>
                       <p className="text-[11px] text-gray-500">Ordered</p>
-                      <p className="text-sm font-medium text-gray-800">{formatNaira(balance.ordered_total)}</p>
+                      <p className="text-sm font-medium text-gray-800">{money(balance.ordered_total)}</p>
                     </div>
                     <div>
                       <p className="text-[11px] text-gray-500">Received</p>
-                      <p className="text-sm font-medium text-gray-800">{formatNaira(balance.received_total)}</p>
+                      <p className="text-sm font-medium text-gray-800">{money(balance.received_total)}</p>
                     </div>
                     <div>
                       <p className="text-[11px] text-gray-500">Already billed</p>
-                      <p className="text-sm font-medium text-gray-800">{formatNaira(balance.billed_total)}</p>
+                      <p className="text-sm font-medium text-gray-800">{money(balance.billed_total)}</p>
                     </div>
                     <div>
                       <p className="text-[11px] text-gray-500">Already paid</p>
-                      <p className="text-sm font-medium text-gray-800">{formatNaira(balance.paid_total)}</p>
+                      <p className="text-sm font-medium text-gray-800">{money(balance.paid_total)}</p>
                     </div>
                     <div>
                       <p className="text-[11px] text-gray-500">Received, not billed (GRNI)</p>
-                      <p className="text-sm font-medium text-amber-700">{formatNaira(balance.grni_total)}</p>
+                      <p className="text-sm font-medium text-amber-700">{money(balance.grni_total)}</p>
                     </div>
                   </div>
                 )}
@@ -1272,7 +1337,7 @@ export default function BillForm() {
                   Every line that can still be billed starts selected - untick any this supplier invoice doesn't cover. Leave Billing price blank to use the Estimated price.
                 </p>
                 <div className="overflow-x-auto rounded-lg border border-gray-200">
-                  <table className="w-full min-w-[860px] text-xs">
+                  <table className="w-full min-w-[980px] text-xs">
                     <thead className="bg-gray-50 text-[11px] text-gray-600">
                       <tr>
                         <th className="w-9 px-3 py-2 text-left">
@@ -1289,6 +1354,7 @@ export default function BillForm() {
                         <th className="px-3 py-2 text-right">Billing qty</th>
                         <th className="px-3 py-2 text-right">Estimated price</th>
                         <th className="px-3 py-2 text-right">Billing price</th>
+                        <th className="px-3 py-2 text-left">Tax</th>
                         <th className="px-3 py-2 text-right">Line total</th>
                       </tr>
                     </thead>
@@ -1356,7 +1422,7 @@ export default function BillForm() {
                                 : 'text-gray-600'
                             }`}
                           >
-                            {formatNaira(line.unit_cost_snapshot || 0)}
+                            {money(line.unit_cost_snapshot || 0)}
                           </td>
                           <td className="px-3 py-2 text-right">
                             <Input
@@ -1372,8 +1438,16 @@ export default function BillForm() {
                               className="h-7 w-28 text-right text-xs"
                             />
                           </td>
+                          <td className="px-3 py-2">
+                            <TaxSelect
+                              value={taxChoiceFor(line.id)}
+                              onChange={(value) => setTaxFor(line.id, value)}
+                              taxCodes={taxCodes}
+                              disabled={!line.isSelected}
+                            />
+                          </td>
                           <td className="px-3 py-2 text-right font-medium text-gray-800">
-                            {line.isSelected ? formatNaira(line.lineTotal) : '—'}
+                            {line.isSelected ? money(line.lineTotal) : '—'}
                           </td>
                         </tr>
                       ))}
@@ -1407,7 +1481,7 @@ export default function BillForm() {
                   price blank to use the cost on the receipt.
                 </p>
                 <div className="overflow-x-auto rounded-lg border border-gray-200">
-                  <table className="w-full min-w-[760px] text-xs">
+                  <table className="w-full min-w-[880px] text-xs">
                     <thead className="bg-gray-50 text-[11px] text-gray-600">
                       <tr>
                         <th className="w-9 px-3 py-2" />
@@ -1417,6 +1491,7 @@ export default function BillForm() {
                         <th className="px-3 py-2 text-right">Billing qty</th>
                         <th className="px-3 py-2 text-right">Receipt cost</th>
                         <th className="px-3 py-2 text-right">Billing price</th>
+                        <th className="px-3 py-2 text-left">Tax</th>
                         <th className="px-3 py-2 text-right">Line total</th>
                       </tr>
                     </thead>
@@ -1465,7 +1540,7 @@ export default function BillForm() {
                               <p className="mt-0.5 text-[10px] text-red-600">Max {line.billable}</p>
                             )}
                           </td>
-                          <td className="px-3 py-2 text-right text-gray-600">{formatNaira(line.receiptCost)}</td>
+                          <td className="px-3 py-2 text-right text-gray-600">{money(line.receiptCost)}</td>
                           <td className="px-3 py-2 text-right">
                             <Input
                               type="number"
@@ -1480,8 +1555,16 @@ export default function BillForm() {
                               className="h-7 w-28 text-right text-xs"
                             />
                           </td>
+                          <td className="px-3 py-2">
+                            <TaxSelect
+                              value={taxChoiceFor(line.id)}
+                              onChange={(value) => setTaxFor(line.id, value)}
+                              taxCodes={taxCodes}
+                              disabled={!line.isSelected}
+                            />
+                          </td>
                           <td className="px-3 py-2 text-right font-medium text-gray-800">
-                            {line.isSelected ? formatNaira(line.lineTotal) : '—'}
+                            {line.isSelected ? money(line.lineTotal) : '—'}
                           </td>
                         </tr>
                       ))}
@@ -1540,7 +1623,12 @@ export default function BillForm() {
                           />
                         </label>
                         <div className="col-span-2 flex items-center justify-between gap-2 sm:col-span-4 sm:justify-end">
-                          <span className="text-xs font-medium text-gray-800">{formatNaira(item.lineTotal)}</span>
+                          <TaxSelect
+                            value={taxChoiceFor(item.key)}
+                            onChange={(value) => setTaxFor(item.key, value)}
+                            taxCodes={taxCodes}
+                          />
+                          <span className="text-xs font-medium text-gray-800">{money(item.lineTotal)}</span>
                           <button
                             type="button"
                             onClick={() => removeUnlisted(item.key)}
@@ -1586,27 +1674,37 @@ export default function BillForm() {
             >
               <div>
                 <p className="text-xs font-medium text-gray-700">Subtotal (from selected line items)</p>
-                <p className="mt-1 text-sm text-gray-800">{formatNaira(subtotal)}</p>
+                <p className="mt-1 text-sm text-gray-800">{money(subtotal)}</p>
               </div>
 
-              <label className="text-xs font-medium text-gray-700">
-                Tax / VAT
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={tax}
-                  onChange={(event) => setTax(event.target.value)}
-                  className="mt-1 h-auto w-full bg-white text-sm"
-                />
-              </label>
+              <div>
+                <p className="text-xs font-medium text-gray-700">Tax (from the tax code on each line)</p>
+                {taxByCode.length === 0 ? (
+                  <p className="mt-1 text-sm text-gray-800">{money(0)}</p>
+                ) : (
+                  <div className="mt-1 space-y-0.5">
+                    {taxByCode.map((row) => (
+                      <p key={row.id} className="flex justify-between gap-3 text-sm text-gray-800">
+                        <span>{row.label}</span>
+                        <span>{money(row.amount)}</span>
+                      </p>
+                    ))}
+                    {taxByCode.length > 1 && (
+                      <p className="flex justify-between gap-3 border-t border-gray-200 pt-0.5 text-sm font-medium text-gray-800">
+                        <span>Total tax</span>
+                        <span>{money(taxTotal)}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div className="flex flex-col gap-0.5 border-t border-gray-200 pt-3 sm:border-t-0 sm:pt-0 sm:text-right">
                 <span className="text-xs font-medium text-gray-700">Total</span>
-                <span className="text-xl font-bold tracking-tight text-slate-900">{formatNaira(total)}</span>
+                <span className="text-xl font-bold tracking-tight text-slate-900">{money(total)}</span>
                 {unlistedTotal > 0 && (
                   <>
-                    <span className="text-xs font-medium text-red-700">Unpayable: {formatNaira(unlistedTotal)}</span>
+                    <span className="text-xs font-medium text-red-700">Not yet posted: {money(unlistedGross)}</span>
                     <span className="text-[11px] leading-4 text-gray-500 sm:max-w-xs sm:self-end">
                       For items that are not in the product catalog and were never on the purchase order. It
                       cannot be paid until the product exists and is on the order.
@@ -1635,16 +1733,16 @@ export default function BillForm() {
                     className="mt-0.5"
                   />
                   <span className="font-medium text-gray-800">
-                    Use supplier advance ({formatNaira(advanceAvailable)} available)
+                    Use supplier advance ({money(advanceAvailable)} available)
                   </span>
                 </label>
                 {payableTotal > 0 && (
                   <p className="mt-1.5 leading-5 text-gray-700">
                     {useAdvance && leftToPay <= 0.005
-                      ? `Covered: the advance pays this whole bill (${formatNaira(payableTotal)}).`
+                      ? `Covered: the advance pays this whole bill (${money(payableTotal)}).`
                       : useAdvance && advanceCovered > 0
-                        ? `Part covered: ${formatNaira(advanceCovered)} comes from the advance. ${formatNaira(leftToPay)} is left to pay. The bill will be Partially paid.`
-                        : `Not covered: ${formatNaira(payableTotal)} is left to pay.`}
+                        ? `Part covered: ${money(advanceCovered)} comes from the advance. ${money(leftToPay)} is left to pay. The bill will be Partially paid.`
+                        : `Not covered: ${money(payableTotal)} is left to pay.`}
                   </p>
                 )}
                 <p className="mt-1 text-[11px] leading-4 text-gray-500">
@@ -1734,7 +1832,7 @@ export default function BillForm() {
                         <td className="py-1 pr-2 text-gray-800">{line.displayName || 'Item'}</td>
                         <td className="py-1">{line.hold_type === 'excess' ? 'Excess' : 'Not on order'}</td>
                         <td className="py-1 text-right">{line.quantity}</td>
-                        <td className="py-1 text-right">{formatNaira(line.lineTotal)}</td>
+                        <td className="py-1 text-right">{money(line.lineTotal)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1765,7 +1863,7 @@ export default function BillForm() {
                           <span className="block text-[10px] text-gray-500">{item.note}</span>
                         </td>
                         <td className="py-1 text-right">{item.quantityNumber}</td>
-                        <td className="py-1 text-right">{formatNaira(item.lineTotal)}</td>
+                        <td className="py-1 text-right">{money(item.lineTotal)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1794,11 +1892,11 @@ export default function BillForm() {
                       return (
                         <tr key={row.id}>
                           <td className="py-1 pr-2 text-gray-800">{row.name}</td>
-                          <td className="py-1 text-right">{formatNaira(row.estimated)}</td>
-                          <td className="py-1 text-right">{formatNaira(row.billed)}</td>
+                          <td className="py-1 text-right">{money(row.estimated)}</td>
+                          <td className="py-1 text-right">{money(row.billed)}</td>
                           <td className={`py-1 text-right font-medium ${higher ? 'text-red-600' : 'text-emerald-600'}`}>
                             {higher ? '+' : '-'}
-                            {formatNaira(Math.abs(row.difference))}
+                            {money(Math.abs(row.difference))}
                             {row.percent === null
                               ? ''
                               : ` (${higher ? '+' : '-'}${Math.abs(row.percent).toFixed(2)}%)`}

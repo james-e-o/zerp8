@@ -70,6 +70,7 @@ export const SETTINGS_DEFAULTS = {
   returns_require_credit_note: false,
   bills_tolerance_action: 'warn',
   bills_require_receipt: false,
+  require_payment_account: false,
 }
 
 // Only real values replace the placeholder: a null/undefined field in the

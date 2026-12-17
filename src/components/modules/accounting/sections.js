@@ -181,8 +181,8 @@ export const SECTIONS = {
         }
       ]
     },
-    "banking": {
-      "title": "Cash & Banking",
+    "cash-and-bank": {
+      "title": "Cash and Bank",
       "description": "Central treasury and company bank accounts.",
       "tabs": [
         {
@@ -343,6 +343,36 @@ export const SECTIONS = {
         }
       ]
     },
+    "income-expenses": {
+      "title": "Income and Expenses",
+      "description": "Consolidated view of branch income and expenses.",
+      "tabs": [
+        {
+          "value": "summary",
+          "label": "Summary",
+          "title": "Income and expenses summary",
+          "description": "Income and expenses by branch and category.",
+          "bullets": [
+            "Read only: entries are made in each branch",
+            "Branch currency and company currency",
+            "Compare branches and periods"
+          ],
+          "fed": "Branch ledgers"
+        },
+        {
+          "value": "categories",
+          "label": "Categories",
+          "title": "Categories",
+          "description": "Categories shared by every branch.",
+          "bullets": [
+            "Each category maps to an account in the shared chart",
+            "Switch off a category without losing history",
+            "Branches choose from these"
+          ],
+          "fed": "Posting rules"
+        }
+      ]
+    },
     "reports": {
       "title": "Financial Reports",
       "description": "Statements for the company, built from every branch ledger.",
@@ -418,6 +448,18 @@ export const SECTIONS = {
             "Same period or across periods"
           ],
           "fed": "Posted journals"
+        },
+        {
+          "value": "inventory-valuation",
+          "label": "Inventory valuation",
+          "title": "Inventory valuation",
+          "description": "Stock value of every branch, summed in company currency.",
+          "bullets": [
+            "Read only: stock is valued in each branch",
+            "Branch currency and company currency",
+            "Reconciled to the inventory account per branch"
+          ],
+          "fed": "Branch stock valuation"
         }
       ]
     },
@@ -677,8 +719,62 @@ export const SECTIONS = {
         }
       ]
     },
-    "banking": {
-      "title": "Cash & Banking",
+    "inventory": {
+      "title": "Inventory",
+      "description": "Stock valuation and how it ties to the ledger. Stock movements themselves stay in the Inventory module.",
+      "tabs": [
+        {
+          "value": "valuation",
+          "label": "Valuation",
+          "title": "Stock valuation",
+          "description": "Quantity times cost per item, as at a date.",
+          "bullets": [
+            "Uses the costing method already set for the company",
+            "Per warehouse and per item",
+            "Export the stock ledger statement"
+          ],
+          "fed": "Inventory movements"
+        },
+        {
+          "value": "postings",
+          "label": "Postings",
+          "title": "Stock postings",
+          "description": "Each stock movement and the journal it produced.",
+          "bullets": [
+            "Receipts, issues, adjustments and transfers",
+            "Open the movement or the journal",
+            "Shows movements that failed to post"
+          ],
+          "fed": "Posting events"
+        },
+        {
+          "value": "grni",
+          "label": "GRNI and variances",
+          "title": "GRNI and variances",
+          "description": "Goods received not invoiced, price variances and stock in transit.",
+          "bullets": [
+            "Receipts waiting for a bill",
+            "Price variance when the bill differs from the order",
+            "Stock in transit between branches"
+          ],
+          "fed": "Purchases, Inventory"
+        },
+        {
+          "value": "reconciliation",
+          "label": "Reconciliation",
+          "title": "Stock to ledger reconciliation",
+          "description": "Stock valuation compared with the inventory account.",
+          "bullets": [
+            "Flags any difference",
+            "Control account cannot be posted manually",
+            "Checked at period close"
+          ],
+          "fed": "Stock valuation, general ledger"
+        }
+      ]
+    },
+    "cash-and-bank": {
+      "title": "Cash and Bank",
       "description": "This branch's bank accounts and petty cash.",
       "tabs": [
         {
@@ -779,35 +875,51 @@ export const SECTIONS = {
         }
       ]
     },
-    "expenses": {
-      "title": "Expenses",
-      "description": "Day-to-day costs of this branch.",
+    "income-expenses": {
+      "title": "Income and Expenses",
+      "description": "Day-to-day costs and other income of this branch, recorded here in Accounting.",
       "tabs": [
         {
-          "value": "list",
+          "value": "expenses",
           "label": "Expenses",
           "title": "Expenses",
           "description": "Rent, utilities, transport and other costs.",
           "bullets": [
             "Costs that do not come from a purchase order",
-            "Paid or on account",
+            "Paid, on account or from petty cash",
             "Posts to the expense account of the category"
           ],
-          "fed": "Manual entries",
+          "fed": "Entries made here",
           "action": {
             "label": "New expense",
             "href": "new"
           }
         },
         {
+          "value": "income",
+          "label": "Income",
+          "title": "Other income",
+          "description": "Income that is not a sale, such as interest or sundry receipts.",
+          "bullets": [
+            "Received into a bank or cash account",
+            "Posts to the income account of the category",
+            "Sales revenue never comes through here"
+          ],
+          "fed": "Entries made here",
+          "action": {
+            "label": "New income",
+            "href": "new"
+          }
+        },
+        {
           "value": "categories",
           "label": "Categories",
-          "title": "Expense categories",
-          "description": "Group expenses for reporting.",
+          "title": "Categories",
+          "description": "Group expenses and income for reporting.",
           "bullets": [
             "Each category maps to an account in posting rules",
             "Switch off a category without losing history",
-            "Shared with Purchases expense lines"
+            "Expense categories are shared with Purchases expense lines"
           ],
           "fed": "Posting rules"
         }
