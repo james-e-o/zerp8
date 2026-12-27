@@ -1,5 +1,5 @@
-import PlannedPage from '@/components/modules/accounting/planned-page'
+import JournalList from '@/components/modules/accounting/journal-list'
 
 export default function Page() {
-  return <PlannedPage scope="branch" section="general" tab="journals" />
+  return <JournalList filter="all" />
 }

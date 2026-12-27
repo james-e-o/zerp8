@@ -25,7 +25,8 @@ import { useBranchAssistant } from "@/components/ai/branch-assistant-context"
 
 export default function ModuleSidebar({ title, items = [], basePath = "" }) {
   const { data } = useContext(DataContext)
-  const { currentBranch } = useContext(BranchContext)
+  const branchContext = useContext(BranchContext)
+  const currentBranch = branchContext?.currentBranch ?? null
   const { info: company } = useContext(CompanyInfoContext)
   const branchAssistant = useBranchAssistant()
 

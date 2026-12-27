@@ -126,6 +126,18 @@ export default async function BranchLayout({ children, params }) {
     modulesData = (subModules || []).map((row) => row.modules).filter(Boolean)
   }
 
+  // What THIS branch may do in each module (full or view only, with the reason). It only drives the
+  // lock icons in the sidebar and the notice on the branch dashboard; the list of modules above is
+  // still exactly the modules in the company's subscription. If the function is not there yet,
+  // everything keeps working as before.
+  let moduleAccess = {}
+  const { data: accessSummary, error: accessSummaryError } = await supabase.rpc("get_branch_access_summary", {
+    p_branch: branchId,
+  })
+  if (!accessSummaryError && accessSummary?.modules) {
+    moduleAccess = accessSummary.modules
+  }
+
   const companyInfo = {
     ...company,
     id: company.id,
@@ -143,6 +155,7 @@ export default async function BranchLayout({ children, params }) {
       <BranchLayoutClient
         currentBranch={currentBranch}
         modules={modulesData}
+        moduleAccess={moduleAccess}
         company={companyInfo}
       >
         {children}

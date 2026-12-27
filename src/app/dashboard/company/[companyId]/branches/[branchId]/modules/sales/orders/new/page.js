@@ -19,10 +19,10 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import SalesOrderLineItemsTable from '@/components/modules/sales/sales-order-line-items-table'
+import { computeTaxedTotals, missingTaxMessage, useOutputTaxCodes } from '@/components/modules/sales/sales-tax-shared'
 import CustomerPicker from '@/components/modules/sales/customer-picker'
 import { useQuotationCatalog, resolveQuotationPrice } from '@/components/modules/sales/quotation-catalog'
 import {
-  computeTotals,
   emptyQuotationLine,
   getAvailableStock,
   itemsToRpcLines,
@@ -51,8 +51,6 @@ export default function SalesOrderFormPage() {
   const [orderDate, setOrderDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [deliveryDate, setDeliveryDate] = useState('')
   const [items, setItems] = useState([emptyQuotationLine()])
-  const [applyVat, setApplyVat] = useState(true)
-  const [vatRate, setVatRate] = useState(null)
   const [notes, setNotes] = useState('')
   const [pricingContextId, setPricingContextId] = useState('')
   const [reserveStock, setReserveStock] = useState(null)
@@ -65,7 +63,7 @@ export default function SalesOrderFormPage() {
   const { contexts, defaultContext, catalog, pricingRules, loading: catalogLoading, error: catalogError, warning: catalogWarning } =
     useQuotationCatalog(branchId)
 
-  const effectiveVatRate = vatRate ?? settings.default_vat_rate
+  const { taxCodes } = useOutputTaxCodes(branchId, orderDate || new Date().toISOString().slice(0, 10))
   const effectiveReserve = reserveStock ?? settings.reserve_stock_on_order !== false
 
   const fail = (message, error) => {
@@ -110,8 +108,6 @@ export default function SalesOrderFormPage() {
         if (p.orderDate) setOrderDate(p.orderDate)
         setDeliveryDate(p.requestedDeliveryDate || '')
         setItems(Array.isArray(p.items) && p.items.length ? noDiscount(p.items) : [emptyQuotationLine()])
-        setApplyVat(p.applyVat !== false)
-        setVatRate(p.vatRate ?? null)
         setNotes(p.notes || '')
         if (p.pricingContextId) setPricingContextId(p.pricingContextId)
         if (p.reserveStock !== undefined) setReserveStock(Boolean(p.reserveStock))
@@ -131,11 +127,8 @@ export default function SalesOrderFormPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftParam, branchId])
 
-  // Orders carry no discount (VAT only). The discount is given on the invoice.
-  const totals = useMemo(
-    () => computeTotals(items, 'amount', 0, applyVat, effectiveVatRate),
-    [items, applyVat, effectiveVatRate]
-  )
+  // Orders carry no discount. Tax is per line, from each line's own tax code (locked with the price once billed).
+  const totals = useMemo(() => computeTaxedTotals(items, taxCodes), [items, taxCodes])
   const filledItems = items.filter((item) => item.variantId)
 
   // ---- Draft ----
@@ -158,8 +151,6 @@ export default function SalesOrderFormPage() {
         orderDate,
         requestedDeliveryDate: deliveryDate,
         items,
-        applyVat,
-        vatRate: effectiveVatRate,
         notes,
         pricingContextId,
         reserveStock: effectiveReserve,
@@ -200,6 +191,11 @@ export default function SalesOrderFormPage() {
       toast.error('Every item needs a quantity above zero.')
       return false
     }
+    const taxProblem = missingTaxMessage(items)
+    if (taxProblem) {
+      toast.error(taxProblem)
+      return false
+    }
     const overStock = filledItems.find((item) => Number(item.qty) > getAvailableStock(catalog.find((entry) => entry.id === item.variantId), warehouseId))
     if (overStock) {
       const free = getAvailableStock(catalog.find((entry) => entry.id === overStock.variantId), warehouseId)
@@ -227,8 +223,6 @@ export default function SalesOrderFormPage() {
           requested_delivery_date: deliveryDate || null,
           discount_type: 'amount',
           discount_value: 0,
-          apply_vat: applyVat,
-          vat_rate: Number(effectiveVatRate),
           notes,
           reserve_stock: effectiveReserve,
         },
@@ -325,16 +319,14 @@ export default function SalesOrderFormPage() {
               warehouseId={warehouseId}
               warehouseLabel={warehouseLabel}
               restrictToStock
+              taxCodes={taxCodes}
             />
           )}
         </div>
 
         <div className="sales-document-summary mt-auto flex flex-col gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex-1 space-y-2">
-            <label className="flex items-center gap-2 text-[11px] font-medium text-gray-700">
-              <input type="checkbox" checked={applyVat} onChange={(event) => setApplyVat(event.target.checked)} className="size-3 rounded border-gray-300 text-core focus:ring-core" />
-              Apply VAT ({Number(effectiveVatRate).toFixed(1)}%)
-            </label>
+            <p className="text-[11px] text-gray-600">Choose a tax code on every line. Not taxed? Choose a 0% code. The tax code is locked together with the price once an invoice or pro forma uses the line.</p>
 
             <label className="flex items-center gap-2 text-[11px] font-medium text-gray-700">
               <input type="checkbox" checked={effectiveReserve} onChange={(event) => setReserveStock(event.target.checked)} className="size-3 rounded border-gray-300 text-core focus:ring-core" />
@@ -349,7 +341,7 @@ export default function SalesOrderFormPage() {
 
           <div className="w-full max-w-xs shrink-0 space-y-1 sm:ml-auto">
             <SummaryRow label="Subtotal" value={money(totals.subtotal)} />
-            {applyVat && <SummaryRow label={`VAT (${Number(effectiveVatRate).toFixed(1)}%)`} value={`+${money(totals.vat)}`} />}
+            <SummaryRow label="Tax (per line)" value={`+${money(totals.vat)}`} />
             <div className="my-1 border-t border-dashed border-gray-300" />
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-gray-800">Total</span>

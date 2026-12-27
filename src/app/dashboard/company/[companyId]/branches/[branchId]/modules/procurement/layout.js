@@ -1,25 +1,19 @@
 import { redirect } from "next/navigation";
-import { getModuleAccessLevelServer } from "@/lib/module-access-server";
-import { createSupabaseServerClient } from "@/config/supabaseServer";
+import { getBranchModuleAccessServer } from "@/lib/module-access-server";
 import ProcurementLayoutClient from "./procurementLayoutClient";
 
 export default async function ProcurementLayout({ params, children }) {
-  const { u, companyId, branchId } = await params;
-  const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { companyId, branchId } = await params;
 
-  if (!companyId) redirect("/dashboard");
+  if (!companyId || !branchId) redirect("/dashboard");
 
-  await supabase.from("branches").select("id").eq("id", branchId).maybeSingle();
+  // What can THIS branch do in Procurement?
+  //   "full"      -> normal use (reason "grace" = the plan ended and the grace days are running)
+  //   "read_only" -> view only; the module shell shows ONE banner with the reason
+  //   "none"      -> never had the module here
+  const access = await getBranchModuleAccessServer(companyId, branchId, "procurement");
 
-  // "full"      -> normal use
-  // "read_only" -> subscription no longer active but the company has history here:
-  //                pages load, a banner explains, the database refuses writes
-  // "none"      -> never had the module and has no data here: send them to
-  //                subscriptions instead of an unauthorized page
-  const accessLevel = await getModuleAccessLevelServer(companyId, "procurement");
-
-  if (accessLevel === "none") {
+  if (access.level === "none") {
     redirect(`/dashboard/company/${companyId}/subscriptions`);
   }
 
@@ -40,7 +34,7 @@ export default async function ProcurementLayout({ params, children }) {
       title="Procurement"
       items={navigationItems}
       basePath={`/dashboard/company/${companyId}/branches/${branchId}/modules/procurement`}
-      accessLevel={accessLevel}
+      access={access}
     >
       {children}
     </ProcurementLayoutClient>

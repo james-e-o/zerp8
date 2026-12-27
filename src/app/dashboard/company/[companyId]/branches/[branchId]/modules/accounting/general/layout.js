@@ -1,12 +1,51 @@
-import SectionShell from '@/components/modules/accounting/section-shell'
-import { accountingRoots } from '@/components/modules/accounting/paths'
+'use client'
 
-export default async function GeneralLayout({ children, params }) {
-  const { companyId, branchId } = await params
-  const roots = accountingRoots({ companyId, branchId })
+import Link from 'next/link'
+import { useParams, usePathname } from 'next/navigation'
+import PageHeader from '@/components/PageHeader'
+
+const DOC_TABS = [
+  { label: 'Journals', value: 'journals' },
+  { label: 'Ledger', value: 'ledger' },
+  { label: 'Trial balance', value: 'trial-balance' },
+  { label: 'Opening balances', value: 'opening-balances' },
+]
+
+export default function GeneralLayout({ children }) {
+  const { companyId, branchId } = useParams()
+  const pathname = usePathname() || ''
+  const basePath = `/dashboard/company/${companyId}/branches/${branchId}/modules/accounting/general`
+
   return (
-    <SectionShell scope="branch" section="general" basePath={`${roots.branch}/general`}>
-      {children}
-    </SectionShell>
+    <div className="flex h-full flex-col overflow-hidden">
+      <PageHeader
+        title={
+          <div className="flex gap-4 border-b border-border">
+            {DOC_TABS.map((tab) => {
+              const href = `${basePath}/${tab.value}`
+              const active = pathname === href || pathname.startsWith(`${href}/`)
+              return (
+                <Link
+                  key={tab.value}
+                  href={href}
+                  className={`-mb-px border-b-2 px-0 py-2 text-sm tracking-normal font-bold transition-colors ${active ? 'border-core text-core' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+                >
+                  {tab.label}
+                </Link>
+              )
+            })}
+          </div>
+        }
+        action={
+          <Link
+            href={`${basePath}/journals/new`}
+            className="rounded-md bg-core px-4 items-center text-xs flex h-6 font-medium text-white transition-colors hover:bg-core/90"
+          >
+            New journal
+          </Link>
+        }
+      />
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
+    </div>
   )
 }

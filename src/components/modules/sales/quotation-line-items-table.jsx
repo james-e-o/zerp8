@@ -11,14 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { emptyQuotationLine, getAvailableStock, getLineTotal, useMoney } from '@/components/modules/sales/quotation-shared'
 import { resolveQuotationPrice } from '@/components/modules/sales/quotation-catalog'
+import { TaxCodeSelect, lineTaxAmount } from '@/components/modules/sales/sales-tax-shared'
 
-// The line items table of QUOTATIONS. Quotations carry no discount (VAT only), so there is no discount
-// column. Sales orders, pro formas and invoices each have their own table.
+// The line items table of QUOTATIONS. Quotations carry no discount, so there is no discount
+// column. Tax is per line: each line has its own required tax code (no default). Sales orders, pro formas and invoices each have their own table.
 // `items` is the flat array of line objects (variantId, qty, unitPrice, discount...) the
 // parent page owns as state. This component only ever calls `setItems` with a
 // full new array — it never mutates in place — so the parent's existing
 // `useState`/`total` logic keeps working unchanged.
-export default function QuotationLineItemsTable({ items, setItems, catalog, contexts = [], pricingContextId, pricingRules, warehouseId = '', warehouseLabel = 'this branch', restrictToStock = false }) {
+export default function QuotationLineItemsTable({ items, setItems, catalog, contexts = [], pricingContextId, pricingRules, warehouseId = '', warehouseLabel = 'this branch', restrictToStock = false, taxCodes = [] }) {
   const money = useMoney()
   const [detailsVariant, setDetailsVariant] = useState(null)
   const updateRow = (index, patch) => {
@@ -136,10 +137,24 @@ export default function QuotationLineItemsTable({ items, setItems, catalog, cont
         },
       },
       {
-        id: 'amount',
-        header: 'Line total',
+        id: 'taxCode',
+        header: 'Tax code',
         cell: ({ row }) => (
-          <span className="text-xs font-semibold text-gray-700">{money(getLineTotal(row.original))}</span>
+          <TaxCodeSelect value={row.original.taxCodeId} taxCodes={taxCodes} disabled={!row.original.variantId} onChange={(value) => updateRow(row.index, { taxCodeId: value })} />
+        ),
+      },
+      {
+        id: 'tax',
+        header: 'Tax',
+        cell: ({ row }) => (
+          <span className="text-xs text-gray-600">{row.original.taxCodeId ? money(lineTaxAmount(getLineTotal(row.original), taxCodes, row.original.taxCodeId)) : '—'}</span>
+        ),
+      },
+      {
+        id: 'amount',
+        header: 'Line total (with tax)',
+        cell: ({ row }) => (
+          <span className="text-xs font-semibold text-gray-700">{money(getLineTotal(row.original) + lineTaxAmount(getLineTotal(row.original), taxCodes, row.original.taxCodeId))}</span>
         ),
       },
       {
@@ -178,7 +193,7 @@ export default function QuotationLineItemsTable({ items, setItems, catalog, cont
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalog, contexts, pricingContextId, pricingRules, money, warehouseId, warehouseLabel, restrictToStock, items]
+    [catalog, contexts, pricingContextId, pricingRules, money, warehouseId, warehouseLabel, restrictToStock, items, taxCodes]
   )
 
   const table = useReactTable({
@@ -191,7 +206,7 @@ export default function QuotationLineItemsTable({ items, setItems, catalog, cont
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-gray-200">
       <div className="min-h-0 flex-1 overflow-auto">
-      <table className="min-w-225 w-full border-collapse text-left text-xs">
+      <table className="min-w-285 w-full border-collapse text-left text-xs">
         <thead className="bg-gray-50 text-xs font-semibold uppercase text-gray-500">
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id}>

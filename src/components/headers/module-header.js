@@ -21,8 +21,10 @@ export default function ModuleHeader({ title, children }) {
   const params = useParams();
   const [isSmallScreen, setIsSmallScreen] = useState(false);
 
-  const { info } = useContext(CompanyInfoContext);
-  const { currentBranch } = useContext(BranchContext);
+  const companyContext = useContext(CompanyInfoContext);
+  const info = companyContext?.info;
+  const branchContext = useContext(BranchContext);
+  const currentBranch = branchContext?.currentBranch;
 
   useEffect(() => {
     const checkScreen = () => setIsSmallScreen(window.innerWidth < 640);
@@ -40,8 +42,14 @@ export default function ModuleHeader({ title, children }) {
   // from the route params.
   const companyId = params?.companyId;
   const branchId = params?.branchId;
-  const moduleIndex = segments.indexOf("modules");
-  const moduleSlug = moduleIndex >= 0 ? segments[moduleIndex + 1] : "";
+  const modulesIndex = segments.indexOf("modules");
+  const companyAccountingIndex = !branchId ? segments.indexOf("accounting") : -1;
+  const moduleIndex = modulesIndex >= 0 ? modulesIndex : companyAccountingIndex;
+  const moduleSlug = modulesIndex >= 0
+    ? segments[modulesIndex + 1]
+    : companyAccountingIndex >= 0
+      ? "accounting"
+      : "";
 
   const companyLabel = info?.slug || companyId;
   const branchLabel = currentBranch?.slug || currentBranch?.name || branchId;
@@ -53,7 +61,12 @@ export default function ModuleHeader({ title, children }) {
 
   const baseCompany = `/dashboard/company/${companyId}`;
   const baseBranch = `${baseCompany}/branches/${branchId}`;
-  const baseModule = moduleSlug ? `${baseBranch}/modules/${moduleSlug}` : baseBranch;
+  const baseModule = modulesIndex >= 0
+    ? `${baseBranch}/modules/${moduleSlug}`
+    : companyAccountingIndex >= 0
+      ? `${baseCompany}/accounting`
+      : baseBranch;
+  const subrouteStartIndex = modulesIndex >= 0 ? modulesIndex + 2 : companyAccountingIndex + 1;
 
   const breadcrumbItems = [
     { label: "Dashboard", href: `/dashboard` },
@@ -64,9 +77,9 @@ export default function ModuleHeader({ title, children }) {
 
   // Sub-routes beneath the module (e.g. "customers") each get their own breadcrumb entry.
   if (moduleSlug) {
-    for (let i = moduleIndex + 2; i < segments.length; i++) {
+    for (let i = subrouteStartIndex; i < segments.length; i++) {
       const subLabel = segments[i].replace(/-/g, " ");
-      const subPath = segments.slice(moduleIndex + 2, i + 1).join("/");
+      const subPath = segments.slice(subrouteStartIndex, i + 1).join("/");
       breadcrumbItems.push({ label: subLabel, href: `${baseModule}/${subPath}` });
     }
   }

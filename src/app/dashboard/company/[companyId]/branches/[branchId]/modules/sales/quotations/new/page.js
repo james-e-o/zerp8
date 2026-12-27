@@ -14,8 +14,8 @@ import QuotationLineItemsTable from '@/components/modules/sales/quotation-line-i
 import CustomerPicker from '@/components/modules/sales/customer-picker'
 import QuotationSendDialog from '@/components/modules/sales/quotation-send-dialog'
 import { useQuotationCatalog, resolveQuotationPrice } from '@/components/modules/sales/quotation-catalog'
+import { computeTaxedTotals, missingTaxMessage, useOutputTaxCodes } from '@/components/modules/sales/sales-tax-shared'
 import {
-  computeTotals,
   emptyQuotationLine,
   itemsToRpcLines,
   rowsToItems,
@@ -38,7 +38,7 @@ export default function QuotationFormPage({ quotationId = null }) {
   const searchParams = useSearchParams()
   const { u, companyId, branchId } = useParams()
   const draftParam = searchParams.get('draft')
-  const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales/quotations`
+  const base = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales/quotations`
   const money = useMoney()
   const { settings, loaded: settingsLoaded } = useSalesSettings(branchId)
 
@@ -47,8 +47,6 @@ export default function QuotationFormPage({ quotationId = null }) {
   const [customerId, setCustomerId] = useState('')
   const [validUntil, setValidUntil] = useState('')
   const [items, setItems] = useState([emptyQuotationLine()])
-  const [applyVat, setApplyVat] = useState(true)
-  const [vatRate, setVatRate] = useState(null)
   const [notes, setNotes] = useState('')
   const [pricingContextId, setPricingContextId] = useState('')
   const [loading, setLoading] = useState(Boolean(quotationId || draftParam))
@@ -66,7 +64,7 @@ export default function QuotationFormPage({ quotationId = null }) {
     useQuotationCatalog(branchId)
 
   const editing = Boolean(quotationId)
-  const effectiveVatRate = vatRate ?? settings.default_vat_rate
+  const { taxCodes } = useOutputTaxCodes(branchId, new Date().toISOString().slice(0, 10))
 
   const fail = (message, error) => {
     if (error) console.error(message, error)
@@ -121,8 +119,6 @@ export default function QuotationFormPage({ quotationId = null }) {
         setCustomerId(p.customerId || '')
         setValidUntil(p.validUntil || '')
         setItems(Array.isArray(p.items) && p.items.length ? noDiscount(p.items) : [emptyQuotationLine()])
-        setApplyVat(p.applyVat !== false)
-        setVatRate(p.vatRate ?? null)
         setNotes(p.notes || '')
         if (p.pricingContextId) setPricingContextId(p.pricingContextId)
       }
@@ -143,9 +139,9 @@ export default function QuotationFormPage({ quotationId = null }) {
       const { data, error } = await supabase
         .from('quotations')
         .select(
-          `id, quote_number, status, customer, valid_until, discount_type, discount_value, apply_vat, vat_rate, notes,
+          `id, quote_number, status, customer, valid_until, notes,
            quotation_line_items ( variant, pricing_context, description_snapshot, variant_label_snapshot, sku_snapshot,
-                                  quantity, unit_price_snapshot, discount_type, discount_value )`
+                                  quantity, unit_price_snapshot, discount_type, discount_value, tax_code )`
         )
         .eq('id', quotationId)
         .eq('branch', branchId)
@@ -162,8 +158,6 @@ export default function QuotationFormPage({ quotationId = null }) {
         setCustomerId(data.customer || '')
         setValidUntil(toDateInput(data.valid_until))
         setItems(rowsToItems(data.quotation_line_items).length ? noDiscount(rowsToItems(data.quotation_line_items)) : [emptyQuotationLine()])
-        setApplyVat(data.apply_vat !== false)
-        setVatRate(Number(data.vat_rate))
         setNotes(data.notes || '')
       }
       setLoading(false)
@@ -189,11 +183,8 @@ export default function QuotationFormPage({ quotationId = null }) {
     }
   }, [customerId])
 
-  // Quotations carry no discount (VAT only). The discount is given on the pro forma or the invoice.
-  const totals = useMemo(
-    () => computeTotals(items, 'amount', 0, applyVat, effectiveVatRate),
-    [items, applyVat, effectiveVatRate]
-  )
+  // Quotations carry no discount. Tax is per line, from each line's own tax code.
+  const totals = useMemo(() => computeTaxedTotals(items, taxCodes), [items, taxCodes])
 
   const filledItems = items.filter((item) => item.variantId)
 
@@ -204,6 +195,11 @@ export default function QuotationFormPage({ quotationId = null }) {
     }
     if (filledItems.some((item) => Number(item.qty) <= 0)) {
       toast.error('Every item needs a quantity above zero.')
+      return false
+    }
+    const taxProblem = missingTaxMessage(items)
+    if (taxProblem) {
+      toast.error(taxProblem)
       return false
     }
     if (validUntil) {
@@ -221,8 +217,6 @@ export default function QuotationFormPage({ quotationId = null }) {
     valid_until: validUntil || null,
     discount_type: 'amount',
     discount_value: 0,
-    apply_vat: applyVat,
-    vat_rate: Number(effectiveVatRate),
     notes,
   })
 
@@ -244,8 +238,6 @@ export default function QuotationFormPage({ quotationId = null }) {
         customerId,
         validUntil,
         items,
-        applyVat,
-        vatRate: effectiveVatRate,
         notes,
         pricingContextId,
       }
@@ -443,21 +435,14 @@ export default function QuotationFormPage({ quotationId = null }) {
               pricingContextId={pricingContextId}
               pricingRules={pricingRules}
               warehouseLabel="the branch"
+              taxCodes={taxCodes}
             />
           )}
         </div>
 
         <div className="sales-document-summary flex flex-col gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex-1 space-y-2">
-            <label className="flex items-center gap-2 text-[11px] font-medium text-gray-700">
-              <input
-                type="checkbox"
-                checked={applyVat}
-                onChange={(event) => setApplyVat(event.target.checked)}
-                className="size-3 rounded border-gray-300 text-core focus:ring-core"
-              />
-              Apply VAT ({Number(effectiveVatRate).toFixed(1)}%)
-            </label>
+            <p className="text-[11px] text-gray-600">Choose a tax code on every line. Not taxed? Choose a 0% code.</p>
 
             <label className="block text-[11px] font-medium text-gray-700">
               Notes
@@ -473,7 +458,7 @@ export default function QuotationFormPage({ quotationId = null }) {
 
           <div className="w-full max-w-xs shrink-0 space-y-1 sm:ml-auto">
             <SummaryRow label="Subtotal" value={money(totals.subtotal)} />
-            {applyVat && <SummaryRow label={`VAT (${Number(effectiveVatRate).toFixed(1)}%)`} value={`+${money(totals.vat)}`} />}
+            <SummaryRow label="Tax (per line)" value={`+${money(totals.vat)}`} />
             <div className="my-1 border-t border-dashed border-gray-300" />
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-gray-800">Total</span>

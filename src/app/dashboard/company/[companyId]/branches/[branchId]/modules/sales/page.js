@@ -8,6 +8,7 @@ import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[bra
 import { useParams } from 'next/navigation'
 import { formatCurrency } from '@/components/modules/procurement/dummy-data'
 import { useBranchCurrencySymbol } from '@/components/modules/sales/branch-currency'
+import { useModuleAccess } from '@/components/subscriptions/module-access-context'
 
 // ----------------------------------------------------------------------
 // Sales Overview
@@ -41,6 +42,7 @@ const ACTIVITY_TABS = [
 export default function SalesOverviewPage() {
   const { u, companyId, branchId } = useParams()
   const { currentBranch } = useContext(BranchContext)
+  const { readOnly } = useModuleAccess() // view-only branch: creating is switched off (the database refuses it anyway)
   const branchCurrencyCode = currentBranch?.base_currency || ''
   const currencySymbol = useBranchCurrencySymbol(branchCurrencyCode)
 
@@ -412,19 +414,32 @@ export default function SalesOverviewPage() {
                 Quick actions
               </h2>
 
-              <Link
-                href={`${basePath}/orders/new`}
-                className="block rounded-sm bg-core px-3 py-2 text-center text-white hover:bg-core/90"
-              >
-                New sales order
-              </Link>
+              {readOnly ? (
+                <>
+                  <span className="block cursor-not-allowed rounded-sm bg-core/40 px-3 py-2 text-center text-white">
+                    New sales order
+                  </span>
+                  <span className="block cursor-not-allowed rounded-sm border border-border px-3 py-2 text-center text-muted-foreground/50">
+                    New invoice
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href={`${basePath}/orders/new`}
+                    className="block rounded-sm bg-core px-3 py-2 text-center text-white hover:bg-core/90"
+                  >
+                    New sales order
+                  </Link>
 
-              <Link
-                href={`${basePath}/invoices/new`}
-                className="block rounded-sm border border-border px-3 py-2 text-center text-muted-foreground hover:bg-muted"
-              >
-                New invoice
-              </Link>
+                  <Link
+                    href={`${basePath}/invoices/new`}
+                    className="block rounded-sm border border-border px-3 py-2 text-center text-muted-foreground hover:bg-muted"
+                  >
+                    New invoice
+                  </Link>
+                </>
+              )}
 
               <Link
                 href={`${basePath}/customers`}

@@ -11,7 +11,7 @@ import {CollapsibleButton, NoCollapsibleButton} from './branch-sidebar'
 
 export default function BranchSidebarContent({ modules, company }) {
   const params = useParams()
-  const { currentBranch } = useContext(BranchContext)
+  const { currentBranch, moduleAccess } = useContext(BranchContext)
   const { open } = useSidebar()
 
   return (
@@ -54,6 +54,8 @@ export default function BranchSidebarContent({ modules, company }) {
                   .filter((module) => module.branchlevel)
                   .map((module) => ({
                     title: module.name,
+                    // view-only in this branch: the sidebar shows a lock instead of a banner
+                    locked: moduleAccess?.[module.key]?.level === "read_only",
                     url: `/dashboard/company/${params.companyId}/branches/${params.branchId}/modules/${module.key}`,
                   })),
               ]}

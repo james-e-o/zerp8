@@ -1,5 +1,5 @@
-import PlannedPage from '@/components/modules/accounting/planned-page'
+import { BankOverview } from '@/components/modules/accounting/bank-screens'
 
 export default function Page() {
-  return <PlannedPage scope="branch" section="cash-and-bank" tab="reconciliation" />
+  return <BankOverview />
 }

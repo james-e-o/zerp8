@@ -6,6 +6,8 @@ import Link from "next/link"
 import { BranchContext } from "./branchContext"
 import { CompanyInfoContext } from "../../companyInfoProvider"
 import { ReusableBranchSidebar } from "./branchLayoutClient"
+import { ModuleAccessProvider } from "@/components/subscriptions/module-access-context"
+import ModuleAccessBanner from "@/components/subscriptions/module-access-banner"
 import {
   MapPin,
   Phone,
@@ -149,8 +151,28 @@ function ActivityLedger({ entries }) {
   )
 }
 
+// One notice for the whole branch (never one per module): the plan ended > this branch is not
+// covered > the grace days are running. A single module being view-only is shown by its lock icon.
+const REASON_PRIORITY = ["subscription_expired", "branch_not_covered", "module_not_covered", "module_not_in_plan"]
+
+function branchAccessNotice(moduleAccess, modules) {
+  const keys = (modules || []).filter((m) => m.branchlevel).map((m) => m.key)
+  const entries = keys.map((k) => moduleAccess?.[k]).filter(Boolean)
+  if (entries.length === 0) return null
+
+  const allReadOnly = entries.every((e) => e.level === "read_only")
+  if (allReadOnly) {
+    const reason = REASON_PRIORITY.find((r) => entries.some((e) => e.reason === r)) || "subscription_expired"
+    return { level: "read_only", reason, graceEndsAt: null }
+  }
+  const grace = entries.find((e) => e.level === "full" && e.reason === "grace")
+  if (grace) return { level: "full", reason: "grace", graceEndsAt: grace.grace_ends_at }
+  return null
+}
+
 export default function BranchPage() {
-  const { currentBranch, modules } = useContext(BranchContext)
+  const { currentBranch, modules, moduleAccess } = useContext(BranchContext)
+  const notice = branchAccessNotice(moduleAccess, modules)
   const { info } = useContext(CompanyInfoContext)
   const { u, companyId, branchId } = useParams()
 
@@ -159,6 +181,12 @@ export default function BranchPage() {
   return (
     <ReusableBranchSidebar>
       <div className="p-2 space-y-3">
+        {notice && (
+          <ModuleAccessProvider access={notice} moduleName="These modules">
+            <ModuleAccessBanner />
+          </ModuleAccessProvider>
+        )}
+
         <BranchRecordHeader branch={currentBranch} />
 
         <KpiStrip

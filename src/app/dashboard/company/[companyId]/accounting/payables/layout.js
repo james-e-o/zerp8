@@ -1,12 +1,25 @@
-import SectionShell from '@/components/modules/accounting/section-shell'
-import { accountingRoots } from '@/components/modules/accounting/paths'
+'use client'
 
-export default async function PayablesLayout({ children, params }) {
-  const { companyId } = await params
-  const roots = accountingRoots({ companyId })
+import { useParams } from 'next/navigation'
+import PageHeader from '@/components/PageHeader'
+import TabNav from '@/components/modules/sales/TabNav'
+
+const TABS = [
+  { label: 'Overview', value: 'overview' },
+  { label: 'Bills', value: 'bills' },
+  { label: 'Payments', value: 'payments' },
+  { label: 'Aging', value: 'aging' },
+]
+
+export default function PayablesLayout({ children }) {
+  const { companyId } = useParams()
+  const basePath = `/dashboard/company/${companyId}/accounting/payables`
+
   return (
-    <SectionShell scope="company" section="payables" basePath={`${roots.company}/payables`}>
-      {children}
-    </SectionShell>
+    <div className="flex h-full flex-col overflow-hidden">
+      <PageHeader title="Payables" description="What the company owes suppliers, across branches." />
+      <TabNav tabs={TABS} basePath={basePath} defaultValue={TABS[0].value} />
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">{children}</div>
+    </div>
   )
 }

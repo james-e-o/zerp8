@@ -140,6 +140,73 @@ function HistoryTable({ previousSubscriptions, baseUrl, allowRenew, getCurrencyS
   )
 }
 
+// Shows how a plan's dates were reached when earlier plan changes carried time over.
+// The headline price stays the plan's own price; this explains the extra days and what was paid.
+function CarriedTimePanel({ trail, currency, getCurrencySymbol }) {
+  const symbol = getCurrencySymbol(currency)
+  const money = (value) => formatCurrency(Number(value || 0), currency, symbol)
+  const steps = Array.isArray(trail?.steps) ? trail.steps : []
+
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <h2 className="text-xs font-semibold uppercase text-gray-500">Time carried over from plan changes</h2>
+      <p className="mt-2 text-sm text-slate-900">
+        This period runs <strong>{Number(trail.period_days)} days</strong> because{" "}
+        <strong>{Number(trail.credit_days)} days</strong> (worth {money(trail.carried_value)}) were carried over from
+        your earlier plans. Your plan itself costs {money(trail.plan_amount)} per period, and renews at that price.
+      </p>
+      <dl className="mt-3 grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
+        <div>
+          <dt className="text-gray-500">Paid across these changes</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-slate-900">{money(trail.total_paid)}</dd>
+        </div>
+        <div>
+          <dt className="text-gray-500">Value of this period</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-slate-900">{money(trail.period_value)}</dd>
+        </div>
+        <div>
+          <dt className="text-gray-500">Period starts</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-slate-900">{formatDate(trail.period_start)}</dd>
+        </div>
+        <div>
+          <dt className="text-gray-500">Period ends</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-slate-900">{formatDate(trail.period_end)}</dd>
+        </div>
+      </dl>
+      {steps.length > 1 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-xs font-semibold text-core">See each change</summary>
+          <table className="mt-2 w-full text-left text-xs">
+            <thead>
+              <tr className="text-gray-500">
+                <th className="py-1 pr-3 font-medium">Started</th>
+                <th className="py-1 pr-3 font-medium">Paid</th>
+                <th className="py-1 pr-3 font-medium">Days carried in</th>
+                <th className="py-1 pr-3 font-medium">Carried value</th>
+                <th className="py-1 font-medium">Runs to</th>
+              </tr>
+            </thead>
+            <tbody>
+              {steps.map((step) => (
+                <tr key={step.id} className="border-t border-border">
+                  <td className="py-1.5 pr-3">{formatDate(step.started_at)}</td>
+                  <td className="py-1.5 pr-3">{money(step.amount)}</td>
+                  <td className="py-1.5 pr-3">{Number(step.credit_days) > 0 ? `+${step.credit_days}` : "-"}</td>
+                  <td className="py-1.5 pr-3">{Number(step.carried_value) > 0 ? money(step.carried_value) : "-"}</td>
+                  <td className="py-1.5">
+                    {formatDate(step.ends_at)}
+                    {step.is_current ? " (current)" : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+    </div>
+  )
+}
+
 export default async function SubscriptionOverviewPage({ params, searchParams }) {
   const { u, companyId } = await params
   const query = (await searchParams) || {}
@@ -147,7 +214,7 @@ export default async function SubscriptionOverviewPage({ params, searchParams })
   const checkoutId = Array.isArray(rawCheckoutId) ? rawCheckoutId[0] : rawCheckoutId
   const supabase = await createSupabaseServerClient()
 
-  const baseUrl = `/dashboard/company/${companyId}/subscriptions`
+  const baseUrl = `/users/${u}/company/${companyId}/subscriptions`
 
   const { data: currentSubscription } = await supabase
     .from("subscriptions")
@@ -176,6 +243,7 @@ export default async function SubscriptionOverviewPage({ params, searchParams })
 
   // Pioneer status and any running sale, for the badges.
   const { data: overview } = await supabase.rpc("get_billing_overview", { p_company_id: companyId })
+  const { data: trail } = await supabase.rpc("get_subscription_value_trail", { p_company_id: companyId })
 
   // Coming back from the payment page: the plan is activated by the payment provider's message to our
   // server, so this banner waits for that and then refreshes the page.
@@ -309,11 +377,19 @@ export default async function SubscriptionOverviewPage({ params, searchParams })
             </p>
             <p className="text-xs text-gray-500 mt-1">per {unit}</p>
           </div>
-          <Link href={`/dashboard/company/${companyId}/modules-manager`}>
+          <Link href={`/users/${u}/company/${companyId}/modules-manager`}>
             <Button size="sm" className="bg-core text-white hover:bg-core/90">Manage</Button>
           </Link>
         </div>
       </div>
+
+      {/* Carried-over time: only while the current period still includes days from earlier changes */}
+      {isPaid &&
+        trail &&
+        Number(sub.credit_days) > 0 &&
+        new Date(sub.current_period_start) - new Date(sub.start_date) <= 86400000 && (
+          <CarriedTimePanel trail={trail} currency={sub.currency} getCurrencySymbol={getCurrencySymbol} />
+        )}
 
       {/* Usage stat grid */}
       {usageRows.length > 0 && (

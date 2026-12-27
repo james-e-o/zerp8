@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import supabase from '@/config/supabaseClient'
 import BundleCard from '@/components/subscriptions/bundle-card'
 import CapacityControls, { QUANTITY_COPY, QUANTITY_DEFAULTS } from '@/components/subscriptions/capacity-controls'
+import BranchCoveragePicker from '@/components/subscriptions/branch-coverage-picker'
 import SubscriptionSummary from '@/components/subscriptions/subscription-summary'
 import StartFreeTrialDialog from '@/components/subscriptions/start-free-trial-dialog'
 import PaymentMethodSelector, { DEFAULT_PAYMENT } from '@/components/subscriptions/payment-method-selector'
@@ -20,17 +21,31 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+
+const BRANCH_LIMIT_KEY = 'branches.max_count'
 
 const BLOCKED_MESSAGES = {
   already_subscribed: 'This company already has an active subscription. Use Change plan instead.',
   auto_renew_on: 'Auto-renew is on for this subscription, so there is nothing to renew yet.',
   nothing_to_change: 'There is no active paid subscription to change.',
   nothing_to_pay: 'Add a module, or add branches, staff or warehouses. With nothing added there is nothing to pay.',
+  promo_invalid: 'That promo code cannot be used.',
+  coverage_missing: 'Choose at least one branch for every branch-level module.',
 }
 
 // The same selection always gives the same key, so "did anything change?" is a simple comparison.
 const selectionKey = (ids, limitSelections, interval) =>
   JSON.stringify([[...ids].sort(), Object.entries(limitSelections || {}).sort(), interval])
+
+// Coverage key: the same choice always gives the same string. Only branch-level modules count.
+const coverageKey = (bundleList, cov) =>
+  JSON.stringify(
+    bundleList
+      .filter((b) => b.branchLevel)
+      .map((b) => [b.id, [...(cov?.[b.id]?.ids || [])].sort(), cov?.[b.id]?.slots || 0])
+      .sort()
+  )
 
 export default function PlansPage() {
   const { u, companyId } = useParams()
@@ -55,6 +70,11 @@ export default function PlansPage() {
   const [campaign, setCampaign] = useState(null)
   const [payment, setPayment] = useState(DEFAULT_PAYMENT)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [promoInput, setPromoInput] = useState('')
+  const [promoCode, setPromoCode] = useState('') // the code being applied; changes only on Apply / Remove
+  const [branches, setBranches] = useState([]) // [{ id, name, isheadoffice }]
+  const [coverage, setCoverage] = useState({}) // { [bundleId]: { ids: [branchId], slots: n } }
+  const [liveCoverage, setLiveCoverage] = useState(null) // what the running plan covers; null = old plan without coverage
   const getCurrencySymbol = (code) => currencyRows.find((row) => row.code === code)?.symbol || ''
 
   useEffect(() => {
@@ -71,9 +91,10 @@ export default function PlansPage() {
         { data: renewRow },
         { data: overview },
         { data: currencies, error: currencyError },
+        { data: coverageInfo, error: coverageError },
       ] = await Promise.all([
         supabase.from('subscription_bundles').select('*').order('sort_order'),
-        supabase.from('bundle_modules').select('bundle_id, module_key, modules(name)'),
+        supabase.from('bundle_modules').select('bundle_id, module_key, modules(name, branchlevel)'),
         supabase
           .from('bundle_limits')
           // Only active limits are offered. Hiding a limit = limit_keys.is_active = false.
@@ -90,7 +111,13 @@ export default function PlansPage() {
           : Promise.resolve({ data: null }),
         supabase.rpc('get_billing_overview', { p_company_id: companyId }),
         supabase.from('currencies').select('code, symbol'),
+        supabase.rpc('get_subscription_coverage', { p_company_id: companyId }),
       ])
+
+      if (coverageError) {
+        console.error('Failed to load branch coverage:', coverageError)
+        toast.error('Could not load your branches.', { id: 'subscription-coverage-error' })
+      }
 
       if (currencyError) {
         console.error('Failed to load currency symbols:', currencyError)
@@ -99,9 +126,11 @@ export default function PlansPage() {
       setCurrencyRows(currencies || [])
 
       const modulesByBundle = {}
+      const branchLevelByBundle = {}
       ;(bundleModuleRows || []).forEach((row) => {
         modulesByBundle[row.bundle_id] = modulesByBundle[row.bundle_id] || []
         modulesByBundle[row.bundle_id].push(row.modules?.name || row.module_key)
+        if (row.modules?.branchlevel) branchLevelByBundle[row.bundle_id] = true
       })
 
       const limitKeysByBundle = {}
@@ -135,6 +164,7 @@ export default function PlansPage() {
         currency: b.currency,
         status: b.status,
         modules: modulesByBundle[b.id] || [],
+        branchLevel: Boolean(branchLevelByBundle[b.id]),
         limitKeys: limitKeysByBundle[b.id] || [],
       }))
 
@@ -178,6 +208,21 @@ export default function PlansPage() {
 
       if (renewId && !renewRow) toast.error('That subscription could not be found to renew.')
 
+      // Coverage: the running (or renewed) plan's own choice, otherwise every branch the company has today.
+      const branchList = coverageInfo?.branches || []
+      const storedCoverage = source ? coverageInfo?.live_coverage ?? null : null
+      const startCoverage = {}
+      mappedBundles
+        .filter((b) => b.branchLevel && nextIds.includes(b.id))
+        .forEach((b) => {
+          const stored = storedCoverage?.[b.id]
+          startCoverage[b.id] = stored
+            ? { ids: stored.branch_ids || [], slots: stored.slots || 0 }
+            : { ids: branchList.map((br) => br.id), slots: 0 }
+        })
+      setBranches(branchList)
+      setCoverage(startCoverage)
+      setLiveCoverage(livePaid ? storedCoverage ?? null : null)
       setBundles(mappedBundles)
       setLimits(limitsMap)
       setTiersByKey(tiersMap)
@@ -228,17 +273,69 @@ export default function PlansPage() {
     const turningOn = !selectedIds.includes(id)
     setSelectedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
     if (!bundle) return
+    // A branch-level module starts on every branch the company has (Head Office included); any can be unticked.
+    if (bundle.branchLevel) {
+      setCoverage((current) => {
+        const next = { ...current }
+        if (turningOn) next[id] = { ids: branches.map((br) => br.id), slots: 0 }
+        else delete next[id]
+        return next
+      })
+    }
     setValues((current) => {
       const next = { ...current }
       bundle.limitKeys.forEach((key) => {
         if (limits[key]?.unitPrice === null || limits[key]?.unitPrice === undefined) return
-        next[key] = turningOn ? (QUANTITY_DEFAULTS[key] ?? 0) : 0
+        const floor = key === BRANCH_LIMIT_KEY ? Math.max(0, branches.length - 1) : 0
+        next[key] = turningOn ? Math.max(QUANTITY_DEFAULTS[key] ?? 0, floor) : floor
       })
       return next
     })
   }
 
-  const updateValue = (key, value) => setValues((current) => ({ ...current, [key]: value }))
+  // The stepper for extra branches cannot go below the branches that already exist (Head Office is the free one).
+  const updateValue = (key, value) => {
+    if (key === BRANCH_LIMIT_KEY && Number(value) < branches.length - 1) {
+      toast.error(`You already have ${branches.length} branches, so at least ${branches.length - 1} extra must stay.`, {
+        id: 'branch-floor',
+      })
+      value = Math.max(0, branches.length - 1)
+    }
+    setValues((current) => ({ ...current, [key]: value }))
+  }
+
+  // Slot rows = branches the plan allows minus branches that exist. Lowering the stepper removes slots everywhere.
+  const slotCount = Math.max(0, 1 + Number(values[BRANCH_LIMIT_KEY] || 0) - branches.length)
+  useEffect(() => {
+    setCoverage((current) => {
+      let changed = false
+      const next = {}
+      Object.entries(current).forEach(([id, c]) => {
+        const slots = Math.min(c.slots || 0, slotCount)
+        if (slots !== (c.slots || 0)) changed = true
+        next[id] = { ...c, slots }
+      })
+      return changed ? next : current
+    })
+  }, [slotCount])
+
+  const branchLevelSelected = useMemo(() => selectedBundles.filter((b) => b.branchLevel), [selectedBundles])
+  const buildCoverage = () =>
+    Object.fromEntries(
+      branchLevelSelected.map((b) => [
+        b.id,
+        { branch_ids: coverage[b.id]?.ids || [], slots: coverage[b.id]?.slots || 0 },
+      ])
+    )
+  const coverageComplete = branchLevelSelected.every(
+    (b) => (coverage[b.id]?.ids?.length || 0) + (coverage[b.id]?.slots || 0) >= 1
+  )
+  const coverageSig = coverageKey(selectedBundles, coverage)
+  // What the running plan covers (an old plan without coverage data covered every branch).
+  const liveCoverageFor = (bundleId) =>
+    liveCoverage?.[bundleId]
+      ? { ids: liveCoverage[bundleId].branch_ids || [], slots: liveCoverage[bundleId].slots || 0 }
+      : null
 
   const buildLimitSelections = () => {
     const limitSelections = {}
@@ -260,11 +357,18 @@ export default function PlansPage() {
   // Nothing to pay for if the customer is looking at the plan they already have.
   const unchanged = useMemo(() => {
     if (mode !== 'change' || !liveSub?.selection?.bundle_ids) return false
+    const liveBundles = bundles.filter((b) => liveSub.selection.bundle_ids.includes(b.id))
+    const liveCov = Object.fromEntries(
+      liveBundles
+        .filter((b) => b.branchLevel)
+        .map((b) => [b.id, liveCoverageFor(b.id) || { ids: branches.map((br) => br.id), slots: 0 }])
+    )
     return (
       selectionKey(selectedIds, buildLimitSelections(), billingInterval) ===
-      selectionKey(liveSub.selection.bundle_ids, liveSub.selection.limit_selections, liveSub.billing_interval)
+        selectionKey(liveSub.selection.bundle_ids, liveSub.selection.limit_selections, liveSub.billing_interval) &&
+      coverageSig === coverageKey(liveBundles, liveCov)
     )
-  }, [mode, liveSub, selectedIds, values, billingInterval]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, liveSub, selectedIds, values, billingInterval, coverageSig, bundles, branches, liveCoverage]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Re-prices on bundle, capacity AND interval change. The database is the only place this math happens:
   // list price, discount, credit days and the renewal price all come back from one call.
@@ -278,6 +382,12 @@ export default function PlansPage() {
       }
       if (mode === 'renew' && !renewSub) return
 
+      // A branch-level module with no branch ticked has nothing to price: say so, do not ask the server.
+      if (mode !== 'renew' && !coverageComplete) {
+        setPreview(null)
+        return
+      }
+
       setPricing(true)
 
       const { data, error } = await supabase.rpc('preview_subscription_checkout', {
@@ -288,6 +398,8 @@ export default function PlansPage() {
         p_mode: mode,
         p_renew_from: mode === 'renew' ? renewSub.id : null,
         p_recurring: true,
+        p_promo_code: promoCode || null,
+        p_coverage: mode === 'renew' ? null : buildCoverage(),
       })
 
       if (error) {
@@ -300,6 +412,9 @@ export default function PlansPage() {
             id: 'subscription-blocked',
           })
         }
+        if (data.promo_error) {
+          toast.error(data.promo_error, { id: 'subscription-promo-error' })
+        }
         setPreview(data)
         if (data.currency) setCurrency(String(data.currency))
       }
@@ -309,7 +424,7 @@ export default function PlansPage() {
 
     const debounce = setTimeout(fetchPreview, 250)
     return () => clearTimeout(debounce)
-  }, [loading, mode, selectedIds, values, billingInterval, renewSub]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loading, mode, selectedIds, values, billingInterval, renewSub, promoCode, coverageSig]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const startCheckout = async () => {
     setConfirmOpen(false)
@@ -324,9 +439,11 @@ export default function PlansPage() {
         bundle_ids: mode === 'renew' ? undefined : selectedIds,
         limit_selections: mode === 'renew' ? undefined : buildLimitSelections(),
         renew_from: mode === 'renew' ? renewSub.id : undefined,
+        promo_code: promoCode || undefined,
+        coverage: mode === 'renew' ? undefined : buildCoverage(),
         provider: payment.provider,
         payment_method: payment.method,
-        return_path: `/dashboard/company/${companyId}/subscriptions`,
+        return_path: `/users/${u}/company/${companyId}/subscriptions`,
       })
 
       if (!data?.checkout_url) throw new Error('The payment page could not be opened. Please try again.')
@@ -340,9 +457,27 @@ export default function PlansPage() {
     }
   }
 
+  const applyPromo = () => {
+    const code = promoInput.trim()
+    if (!code) {
+      toast.error('Type a promo code first.')
+      return
+    }
+    setPromoCode(code)
+  }
+
+  const removePromo = () => {
+    setPromoCode('')
+    setPromoInput('')
+  }
+
   const handleContinue = () => {
     if (mode !== 'renew' && selectedIds.length === 0) {
       toast.error('Choose at least one module first.')
+      return
+    }
+    if (mode !== 'renew' && !coverageComplete) {
+      toast.error(BLOCKED_MESSAGES.coverage_missing)
       return
     }
     // Changing a running plan, or buying while a free trial runs, replaces what is running,
@@ -412,8 +547,8 @@ export default function PlansPage() {
             <section className="rounded-lg border border-border bg-card p-4">
               <h2 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">What you are renewing</h2>
               <p className="text-xs text-muted-foreground">
-                The modules and capacity of your earlier plan are copied as they were. To change them, use Change plan
-                after renewing.
+                The modules, capacity and the branches each module covers are copied from your earlier plan as they were. To change
+                them, use Change plan after renewing.
               </p>
             </section>
           ) : (
@@ -435,6 +570,19 @@ export default function PlansPage() {
                   )
                   return (
                     <BundleCard key={bundle.id} bundle={bundle} selected={selectedIds.includes(bundle.id)} onToggle={toggleBundle}>
+                      {bundle.branchLevel && selectedIds.includes(bundle.id) && (
+                        <BranchCoveragePicker
+                          bundle={bundle}
+                          branches={branches}
+                          coverage={coverage[bundle.id]}
+                          slotCount={slotCount}
+                          lockedIds={mode === 'change' ? liveCoverageFor(bundle.id)?.ids || [] : []}
+                          minSlots={mode === 'change' ? liveCoverageFor(bundle.id)?.slots || 0 : 0}
+                          onChange={(next) => setCoverage((current) => ({ ...current, [bundle.id]: next }))}
+                          currency={currency}
+                          currencySymbol={getCurrencySymbol(currency)}
+                        />
+                      )}
                       {bundle.limitKeys.length > 0 && (
                         <CapacityControls
                           limits={bundleLimits}
@@ -461,8 +609,47 @@ export default function PlansPage() {
             </div>
           )}
 
+          <div className="rounded-lg border border-border bg-card p-3">
+            <p className="mb-2 text-xs text-muted-foreground">Have a promo code?</p>
+            <div className="flex gap-2">
+              <Input
+                value={promoInput}
+                onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                placeholder="Enter code"
+                maxLength={40}
+                disabled={Boolean(promoCode)}
+              />
+              {promoCode ? (
+                <Button type="button" variant="outline" onClick={removePromo}>
+                  Remove
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" onClick={applyPromo}>
+                  Apply
+                </Button>
+              )}
+            </div>
+            {promoCode && preview && !preview.promo_error && preview.discount && (
+              <p className="mt-2 text-xs text-green-600">
+                {preview.discount.name}: {preview.discount.percent_off}% off applied.
+              </p>
+            )}
+            {promoCode && preview?.promo_error && (
+              <p className="mt-2 text-xs text-destructive">{preview.promo_error}</p>
+            )}
+          </div>
+
           <SubscriptionSummary
-            bundles={selectedBundles}
+            bundles={selectedBundles.map((b) =>
+              b.branchLevel
+                ? {
+                    ...b,
+                    name: `${b.name} · ${(coverage[b.id]?.ids?.length || 0) + (coverage[b.id]?.slots || 0)} branch${
+                      (coverage[b.id]?.ids?.length || 0) + (coverage[b.id]?.slots || 0) === 1 ? '' : 'es'
+                    }`,
+                  }
+                : b
+            )}
             values={selectedValues}
             limitLabels={selectedLimitLabels}
             preview={preview}
@@ -478,6 +665,8 @@ export default function PlansPage() {
                 ? 'This is your current plan. Change something to switch.'
                 : mode !== 'renew' && selectedIds.length === 0
                   ? 'Choose at least one module to continue.'
+                  : mode !== 'renew' && !coverageComplete
+                    ? BLOCKED_MESSAGES.coverage_missing
                   : preview?.blocked_reason === 'nothing_to_pay'
                     ? BLOCKED_MESSAGES.nothing_to_pay
                     : null

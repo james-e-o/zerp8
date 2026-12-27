@@ -1,12 +1,18 @@
-import SectionShell from '@/components/modules/accounting/section-shell'
-import { accountingRoots } from '@/components/modules/accounting/paths'
+import TabNav from '@/components/modules/sales/TabNav'
 
-export default async function IncomeExpensesLayout({ children, params }) {
+const TABS = [
+  { label: 'Expenses', value: 'expenses' },
+  { label: 'Income', value: 'income' },
+]
+
+export default async function Layout({ children, params }) {
   const { companyId, branchId } = await params
-  const roots = accountingRoots({ companyId, branchId })
+  const basePath = `/dashboard/company/${companyId}/branches/${branchId}/modules/accounting/income-expenses`
+
   return (
-    <SectionShell scope="branch" section="income-expenses" basePath={`${roots.branch}/income-expenses`}>
-      {children}
-    </SectionShell>
+    <>
+      <TabNav tabs={TABS} basePath={basePath} />
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
+    </>
   )
 }

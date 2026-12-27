@@ -1,12 +1,25 @@
-import SectionShell from '@/components/modules/accounting/section-shell'
-import { accountingRoots } from '@/components/modules/accounting/paths'
+'use client'
 
-export default async function CashAndBankLayout({ children, params }) {
-  const { companyId } = await params
-  const roots = accountingRoots({ companyId })
+import { useParams } from 'next/navigation'
+import PageHeader from '@/components/PageHeader'
+import TabNav from '@/components/modules/sales/TabNav'
+
+const TABS = [
+  { label: 'Accounts', value: 'accounts' },
+  { label: 'Transfers', value: 'transfers' },
+  { label: 'Reconciliation', value: 'reconciliation' },
+  { label: 'Cash position', value: 'cash-position' },
+]
+
+export default function CashAndBankLayout({ children }) {
+  const { companyId } = useParams()
+  const basePath = `/dashboard/company/${companyId}/accounting/cash-and-bank`
+
   return (
-    <SectionShell scope="company" section="cash-and-bank" basePath={`${roots.company}/cash-and-bank`}>
-      {children}
-    </SectionShell>
+    <div className="flex h-full flex-col overflow-hidden">
+      <PageHeader title="Cash and Bank" description="Central treasury and company bank accounts." />
+      <TabNav tabs={TABS} basePath={basePath} defaultValue={TABS[0].value} />
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">{children}</div>
+    </div>
   )
 }

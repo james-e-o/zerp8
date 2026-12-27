@@ -1,7 +1,5 @@
-"use client"
-
 import {useContext} from "react"
-import { ArrowBigDownDash, ChevronRight, AudioWaveform, BookOpen, Bot, Calculator, ChartCandlestick,Files, Command, Factory, FileChartLine, Frame, GalleryVerticalEnd, LayoutDashboard, Map, PieChart, Plus, Settings, Settings2, SquareTerminal,} from "lucide-react"
+import { Lock, ArrowBigDownDash, ChevronRight, AudioWaveform, BookOpen, Bot, Calculator, ChartCandlestick,Files, Command, Factory, FileChartLine, Frame, GalleryVerticalEnd, LayoutDashboard, Map, PieChart, Plus, Settings, Settings2, SquareTerminal,} from "lucide-react"
 import { Button,buttonVariants } from "@/components/ui/button";
 import { DataContext } from "@/app/dashboard/pageLayoutProvider";
 import Link from "next/link";
@@ -64,6 +62,7 @@ export const CollapsibleButton = ({title,icon,items,sidebarCollapse,sidebarOpen,
                     <Link href={subItem.url} className="flex items-center gap-2 w-full">
                       {SubIcon && <SubIcon className={subItem.iconClass || subIconClass || 'h-3.5 w-3.5 text-core'} />}
                       <span data-caps={caps} className={titleClass}>{subItem.title}</span>
+                      {subItem.locked && <Lock className="ml-auto h-3 w-3 shrink-0 text-muted-foreground" title="View only" />}
                     </Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>

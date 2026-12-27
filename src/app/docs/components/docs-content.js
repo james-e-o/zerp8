@@ -103,7 +103,7 @@ export function DocsLandingPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold group-hover:text-[#5148e5]">{module.title}</h3>
-                      {planned && <StatusLabel status="planned" />}
+                      <StatusLabel status={module.status} />
                     </div>
                     <p className="mt-1 text-xs leading-5 text-[#666b7d]">{module.summary}</p>
                   </div>
@@ -136,7 +136,7 @@ export function DocsModuleOverview({ moduleSlug }) {
 
   return (
     <div>
-      <PageIntro eyebrow={`ZERP-8 / ${module.title.toUpperCase()}`} title={module.title} summary={module.summary} />
+      <PageIntro eyebrow={`ZERP-8 / ${module.title.toUpperCase()}`} title={module.title} summary={module.summary} status={module.status} />
       <section id="topics">
         <h2 className="mb-3 text-lg font-semibold tracking-tight">{moduleSlug === "faq" ? "Browse answers" : "Topics"}</h2>
         {moduleSlug === "faq" && (
@@ -174,11 +174,14 @@ export function DocsModuleOverview({ moduleSlug }) {
   )
 }
 
-function PageIntro({ eyebrow, title, summary }) {
+function PageIntro({ eyebrow, title, summary, status }) {
   return (
     <div className="mb-7 max-w-2xl">
       <p className="text-[10px] font-bold tracking-[0.13em] text-[#5148e5]">{eyebrow}</p>
-      <h1 className="mt-2 text-3xl font-medium tracking-[-0.06em]">{title}</h1>
+      <div className="mt-2 flex items-center gap-3">
+        <h1 className="text-3xl font-medium tracking-[-0.06em]">{title}</h1>
+        <StatusLabel status={status} />
+      </div>
       <p className="mt-3 text-sm leading-7 text-[#666b7d]">{summary}</p>
     </div>
   )

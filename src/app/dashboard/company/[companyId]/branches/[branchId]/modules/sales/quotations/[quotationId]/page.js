@@ -28,7 +28,7 @@ export default function QuotationDetailPage({ quotationId }) {
   const searchParams = useSearchParams()
   const { u, companyId, branchId } = useParams()
   const money = useMoney()
-  const salesBase = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales`
+  const salesBase = `/users/${u}/company/${companyId}/branches/${branchId}/modules/sales`
   const base = `${salesBase}/quotations`
 
   const [quotation, setQuotation] = useState(null)
@@ -47,7 +47,7 @@ export default function QuotationDetailPage({ quotationId }) {
       .from('quotations')
       .select(
         `id, quote_number, status, status_note, valid_until, sent_at, created_at, notes, currency,
-         discount_type, discount_value, apply_vat, vat_rate, subtotal, discount_total, vat_total, total, document_details,
+         discount_type, discount_value, subtotal, discount_total, vat_total, total, document_details,
          customer:customers!quotations_customer_fkey ( id, name, customer_number, email, phone, address ),
          quotation_line_items ( id, description_snapshot, variant_label_snapshot, sku_snapshot, quantity,
                                 unit_price_snapshot, discount_type, discount_value, line_total ),
@@ -300,7 +300,7 @@ export default function QuotationDetailPage({ quotationId }) {
         <div className="mt-4 ml-auto w-full max-w-xs space-y-1.5">
           <Row label="Subtotal" value={money(quotation.subtotal)} />
           {Number(quotation.discount_total) > 0 && <Row label="Discounts" value={`-${money(quotation.discount_total)}`} />}
-          {quotation.apply_vat && <Row label={`VAT (${Number(quotation.vat_rate)}%)`} value={`+${money(quotation.vat_total)}`} />}
+          <Row label="Tax (per line)" value={`+${money(quotation.vat_total)}`} />
           <div className="my-2 border-t border-dashed border-border" />
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold">Total</span>

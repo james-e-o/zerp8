@@ -38,9 +38,9 @@ export const docsModules = [
   {
     slug: "accounting",
     title: "Accounting",
-    summary: "Accounting documentation will be added here.",
+    summary: "Learn how Accounting records branch activity, manages journals, and reports balances.",
     icon: "calculator",
-    status: "planned",
+    status: "beta",
   },
   {
     slug: "administration",
@@ -285,6 +285,459 @@ const liveTopics = [
   },
 ]
 
+const accountingTopics = [
+  {
+    module: "accounting",
+    slug: "accounting-overview",
+    title: "What Accounting does",
+    summary: "Understand how branch activity is recorded and where to find Accounting tools.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Accounting keeps the books for each branch. Most entries are made for you: when you issue an invoice in Sales, receive goods or enter a supplier bill in Purchases, or move stock in Inventory, Accounting records the matching double-entry journal automatically. You never re-type those transactions. The only entries you make by hand in Accounting are manual journals and bank account setup." },
+      { heading: "How it works", items: [
+        "Each branch has its own books in the branch currency. The company level only combines branches for reporting.",
+        "Accounting follows what happened. It reads the documents; changing something in Accounting never changes an invoice or a bill.",
+        "Journals cannot be edited or deleted. Correct a mistake by reversing the journal; an opposite journal is created and the history is kept.",
+        "Every journal balances: total debits equal total credits.",
+        "Accounting starts for a branch on its go-live date. Documents dated before then do not appear.",
+      ] },
+      { heading: "Access and subscription", items: [
+        "Accounting is covered branch by branch. A branch that is not covered does not get Accounting.",
+        "If a subscription ends, there is a two-day grace period. After that Accounting becomes read-only: you can still look at everything, but nothing new can be entered. A banner explains why and links to Subscriptions.",
+        "What a person can do depends on their permissions: view, create manual journals, edit periods, or manage event retries.",
+      ] },
+      { heading: "Related", related: ["accounting/document-flow", "accounting/accounting-home", "sales/invoices", "purchases/bills", "inventory/stock"] },
+      { heading: "FAQs", faqs: [
+        { question: "Does Accounting cover every branch in a company?", answer: "Accounting is covered branch by branch. A branch that is not covered does not get Accounting." },
+        { question: "What happens when an Accounting subscription ends?", answer: "After a two-day grace period, Accounting becomes read-only. You can still view records, but cannot enter new ones." },
+        { question: "Will documents dated before the branch go-live date appear?", answer: "No. Accounting starts on the branch's go-live date, and documents dated before then do not appear." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "document-flow",
+    title: "How documents become journals",
+    summary: "See which Sales, Purchases, and Inventory actions create accounting entries.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Posted business documents create their accounting entries automatically. The entries use the branch's chart of accounts and settings; you do not need to recreate them as manual journals." },
+      { heading: "Document flows", table: {
+        columns: ["Document or action", "Accounting effect"],
+        rows: [
+          ["Sales invoice issued", "Receivables (customer) up; Sales up; Output tax up."],
+          ["Invoice cancelled after issue", "The same entry is reversed through a credit note."],
+          ["Customer pays an invoice", "Cash and bank up; Receivables (customer) down."],
+          ["Customer pays with a deposit they hold", "Customer deposits down; Receivables down; no cash moves."],
+          ["Customer deposit taken (money left over from a receipt)", "Cash and bank up; Customer deposits up."],
+          ["Deposit refunded, or an invoice payment refunded", "Customer deposits down or Receivables down; Cash and bank down."],
+          ["Customer credit note issued", "Sales discounts and returns up; Output tax down; Receivables down."],
+          ["Goods delivered, or sold at the till", "Cost of goods sold up; Inventory down at the cost of the stock sold."],
+          ["Customer return put back in stock", "Inventory up; Cost of goods sold down."],
+          ["POS session closed", "One summary: Cash and Card clearing up; Sales and Output tax up; any cash short or over."],
+          ["Goods received from a supplier", "Inventory up; Goods received not invoiced (GRNI) up."],
+          ["Supplier bill issued", "GRNI down; recoverable Input tax up; Payables (supplier) up. Price differences go to Purchase price variance."],
+          ["Supplier bill cancelled or amended", "The old entry is reversed and, for an amendment, the corrected one is posted together."],
+          ["Supplier paid", "Payables (supplier) down; Cash and bank down."],
+          ["Advance paid to a supplier", "Supplier advances up; Cash and bank down."],
+          ["Advance applied to a bill", "Payables down; Supplier advances down."],
+          ["Return sent back to a supplier", "GRNI down; Inventory down."],
+          ["Return written off", "Write-off expense up; GRNI down."],
+          ["Supplier credit note, or our debit note", "Payables down; GRNI down; recoverable Input tax down."],
+          ["Supplier refund received", "Cash and bank up; Payables, Supplier advances, or GRNI down depending on what is refunded."],
+          ["Stock count or adjustment", "Inventory and Inventory adjustments change in the direction of the change. Damaged or expired stock is written off to Inventory write-offs."],
+          ["Goods received free of charge (a gift)", "Inventory up; Stock gains and goods received free up; no supplier bill follows."],
+          ["Opening stock received", "Nothing yet: opening stock waits for the opening balances entry."],
+          ["Expense or income entered in Accounting", "Posted straight to the Ledger. See Income and expenses."],
+          ["Stock transfer between branches", "Sender: Inventory in transit, then Due from branches. Receiver: Inventory up; Due to branches up."],
+        ],
+      } },
+      { heading: "Plain-language note", body: "GRNI (Goods Received Not Invoiced) holds the value of goods received but not yet billed for. When the bill arrives, it clears." },
+      { heading: "Related", related: ["accounting/accounting-overview", "accounting/accounting-home", "sales/invoices", "sales/payments-and-advances", "sales/returns", "sales/pos", "purchases/bills", "purchases/supplier-payments", "purchases/returns", "inventory/receipts", "inventory/transfers", "inventory/adjustments-and-counts"] },
+      { heading: "FAQs", faqs: [
+        { question: "Do I need to enter Sales, Purchases, or Inventory transactions again in Accounting?", answer: "No. Accounting records the matching journal automatically; you never re-type those transactions." },
+        { question: "What does GRNI mean?", answer: "Goods Received Not Invoiced holds the value of goods received but not yet billed. The supplier bill clears it." },
+        { question: "What happens when an issued sales invoice is cancelled?", answer: "The same accounting entry is reversed through a credit note." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "accounting-home",
+    title: "Posting status and the Accounting home page",
+    summary: "Review accounting health checks, posted entries, and documents waiting for attention.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "The Accounting landing page has two tabs: Summary and All events." },
+      { heading: "Tabs", table: {
+        columns: ["Tab", "What it shows"],
+        rows: [
+          ["Summary", "For a date range, how many documents Accounting received, how many are posted, waiting, or failed, and how many have no entry. A table breaks this down by document type."],
+          ["All events", "Every document Accounting received, newest first. Sort by clicking a column heading; filter by date, status, and document type. Each row shows the document number, status, and journal it created."],
+        ],
+      } },
+      { heading: "Statuses and checks", items: [
+        "Posted: the journal was created.",
+        "Waiting: Accounting has no posting rule for the document yet. It is kept and will post once a rule exists.",
+        "Failed: the journal could not be created. The reason is shown on the row. Fix the cause, such as a missing account, then press Retry.",
+        "Documents with no entry: a safety check. Record missing events sends a document to Accounting. Documents in a closed period are skipped and counted.",
+      ] },
+      { heading: "Closed-period behavior", body: "If Accounting is switched on for the branch and a document date falls in a closed or on-hold period, the document cannot be saved in Sales, Purchases, or Inventory. Choose a date in an open period. If Accounting is not on for the branch, or there is no accounting period for that date, nothing is blocked. Retrying events and recording missing events need manage permission." },
+      { heading: "Related", related: ["accounting/document-flow", "accounting/chart-of-accounts", "accounting/journals-ledger", "accounting/accounting-periods"] },
+      { heading: "FAQs", faqs: [
+        { question: "Why is a document waiting?", answer: "Accounting has no posting rule for that document yet. It is kept and will post once a rule exists." },
+        { question: "How do I resolve a failed event?", answer: "The row shows the reason. Fix the cause, such as a missing account, then press Retry. Retrying requires manage permission." },
+        { question: "What happens when I record a missing event from a closed period?", answer: "Documents in a closed period are skipped and counted." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "chart-of-accounts",
+    title: "Chart of accounts",
+    summary: "Review the shared company chart of accounts, account types, and control accounts.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Each company gets a standard chart of accounts the first time it opens Accounting. The chart is shared by all branches of the company." },
+      { heading: "Account numbers", items: [
+        "Account numbers have four digits. The first digit sets the account type.",
+        "1: assets; 2: liabilities; 3: equity; 4: revenue; 5 to 7: expenses.",
+      ] },
+      { heading: "Control accounts", body: "Control accounts such as Trade receivables, Trade payables, Inventory, Goods received not invoiced, Output tax, and Input tax are locked. Documents change them; manual journals do not." },
+      { heading: "Managing accounts", items: [
+        "You can add your own accounts, rename accounts you added, and deactivate accounts you no longer use.",
+        "Deactivated accounts keep their history.",
+        "Each bank account you add gets its own ledger account, numbered 1100.001, 1100.002, and so on.",
+      ] },
+      { heading: "Related", related: ["accounting/journals-ledger", "accounting/accounting-home", "accounting/bank-accounts-settings"] },
+      { heading: "FAQs", faqs: [
+        { question: "Do branches in one company have separate charts of accounts?", answer: "No. The chart is shared by all branches of the company." },
+        { question: "Can a manual journal change a control account?", answer: "No. Control accounts are locked and changed by documents, not manual journals." },
+        { question: "What happens to an account's history when it is deactivated?", answer: "Its history is kept." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "journals-ledger",
+    title: "Journals, ledger and trial balance",
+    summary: "Review Journals, Ledger, and Trial balance, or create and reverse manual journals.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Journals list every journal for the branch. The Ledger shows account postings over a date range, and Trial balance summarizes every account's balances." },
+      { heading: "Screens", table: {
+        columns: ["Screen", "What it is for"],
+        rows: [
+          ["Journals", "Review All, Draft, Posted, or Reversed journals. Journals post as soon as they are saved, so Draft is always empty for now. Filter by date and type."],
+          ["New journal", "Enter a manual journal with a type, date, description, and debit or credit lines."],
+          ["Journal detail", "Review all lines and any source document. Use Reverse for a journal that has not already been reversed."],
+          ["Ledger", "Choose an account and date range to see postings with a running balance. Open a journal by clicking its number."],
+          ["Trial balance", "Review each account's opening balance, period debits and credits, and closing balance. The bottom line confirms that debits equal credits."],
+        ],
+      } },
+      { heading: "Manual journal rules", items: [
+        "A journal does not save unless total debits equal total credits.",
+        "Control accounts cannot be used. Bank accounts can only be used in Cash receipts or Cash payments journals, and only for the journal's own branch.",
+        "The date must be in an open period.",
+        "To correct a journal, press Reverse, give a date and reason, and create a linked opposite journal.",
+        "Journal types and prefixes are General (GJ), Sales (SJ), Purchase (PJ), Cash receipts (CR), Cash payments (CP), Inventory (IJ), Fixed assets (FA), Tax (TX), and System (SY). Only General, Cash receipts, and Cash payments are entered by hand.",
+      ] },
+      { heading: "Related", related: ["accounting/chart-of-accounts", "accounting/document-flow", "accounting/receivables", "accounting/payables", "accounting/accounting-periods", "accounting/bank-accounts-settings"] },
+      { heading: "FAQs", faqs: [
+        { question: "Can I edit or delete a journal to correct a mistake?", answer: "No. Reverse it with a date and reason. The opposite journal is linked to the original." },
+        { question: "Which journal types can I enter by hand?", answer: "General, Cash receipts, and Cash payments." },
+        { question: "When can I use a bank account in a journal?", answer: "Only in a Cash receipts or Cash payments journal for that bank account's own branch." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "opening-balances-at-go-live",
+    title: "Opening balances at go-live",
+    summary: "Enter a branch's starting balances at go-live and post them as a general-ledger journal.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Opening balances record what the branch already owns and owes when Accounting goes live. Enter them once for each branch; the entry is posted as a journal in the general ledger." },
+      { heading: "How to enter opening balances", steps: [
+        "Open General, then choose Opening balances.",
+        "Review suggested amounts for stock, unpaid customer invoices, and unpaid supplier bills.",
+        "Enter cash and bank balances from the day before go-live, then add other balances or fixed assets as needed.",
+        "Review the debit and credit totals and the balancing amount to Retained earnings.",
+        "Choose Post opening balances to create the journal.",
+      ] },
+      { heading: "After posting", body: "The page shows the journal number and opening date. To correct the entry, choose Reverse and enter again, then provide a reason." },
+      { heading: "Related", related: ["accounting/journals-ledger", "accounting/chart-of-accounts", "accounting/bank-accounts-settings", "accounting/receivables", "accounting/payables"] },
+      { heading: "FAQs", faqs: [
+        { question: "Is there a separate opening entry for each branch?", answer: "Yes. Opening balances are entered once for each branch." },
+        { question: "What happens when I post opening balances?", answer: "Accounting creates a general-ledger journal dated on the opening date." },
+        { question: "Can I change opening balances after posting?", answer: "You cannot edit the posted entry. Reverse it with a reason, then enter the corrected balances." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "receivables",
+    title: "Receivables",
+    summary: "Review what customers owe and the journals behind each customer balance.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Receivables shows who owes you, built from the journals. Accounting never creates or edits customers or invoices. These screens are read-only views, and every figure links back to the journal that produced it." },
+      { heading: "Views", table: {
+        columns: ["View", "What it shows"],
+        rows: [
+          ["Overview", "Total owed to you, amounts over 30 and over 90 days, customers with a balance, customers owing longest, and a check that customer balances add up to Trade receivables."],
+          ["Customers", "Each customer's balance, amount over 30 days, and any unapplied credit. Open a customer's statement by clicking their name."],
+          ["Statement (per customer)", "Every posting for a customer in a date range, with an opening and running balance and Charged and Received columns."],
+          ["Invoices, Receipts, Credit notes, and Customer deposits", "Read-only lists of what was posted from Sales for each document type. These are being built and show a placeholder until live."],
+          ["Aged receivables", "Each customer split into 0-30, 31-60, 61-90, and over 90 days. Payments and credit notes are matched against the oldest invoices first."],
+        ],
+      } },
+      { heading: "Rules and checks", items: [
+        "Unapplied means money received from a customer, or credits given, are more than the customer has been charged. It is a credit balance in their favour.",
+        "If the control check says an amount is posted without a customer, a journal touched Trade receivables without naming a customer, usually a manual journal. Ask your accountant to review it.",
+      ] },
+      { heading: "Related", related: ["accounting/document-flow", "accounting/journals-ledger", "accounting/payables", "sales/invoices", "sales/payments-and-advances", "sales/returns"] },
+      { heading: "FAQs", faqs: [
+        { question: "Can I create or edit an invoice from Receivables?", answer: "No. Receivables is read-only; Accounting does not create or edit customers or invoices." },
+        { question: "What does unapplied credit mean?", answer: "The customer has paid or received credits worth more than they have been charged, so the balance is in their favour." },
+        { question: "What does 'posted without a customer' mean?", answer: "A journal changed Trade receivables without naming a customer. This is usually a manual journal; ask your accountant to review it." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "payables",
+    title: "Payables",
+    summary: "Review what you owe suppliers and the journals behind each supplier balance.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Payables mirrors Receivables for suppliers. It is read-only, built from journals, and includes a check against the Trade payables account." },
+      { heading: "Views", items: [
+        "Overview.",
+        "Suppliers, with statements.",
+        "Bills.",
+        "Payments.",
+        "Supplier credits.",
+        "Supplier advances.",
+        "Aged payables.",
+      ] },
+      { heading: "Aged payables", body: "Over 30 days means the part of what you owe that has been owed longer than 30 days." },
+      { heading: "Rules", items: [
+        "Payables is a read-only view of accounting entries. Make changes to the original supplier document in Purchases.",
+        "The supplier balances are checked against the Trade payables account.",
+      ] },
+      { heading: "Related", related: ["accounting/document-flow", "accounting/journals-ledger", "accounting/receivables", "purchases/bills", "purchases/supplier-payments", "purchases/returns"] },
+      { heading: "FAQs", faqs: [
+        { question: "Can I edit a supplier bill from Payables?", answer: "No. Payables is read-only; make changes to the original supplier document in Purchases." },
+        { question: "What does an amount over 30 days mean?", answer: "It is the part of what you owe that has been owed longer than 30 days." },
+        { question: "What does the Trade payables check compare?", answer: "It checks the supplier balances against the Trade payables account." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "accounting-periods",
+    title: "Accounting periods",
+    summary: "Review calendar-month periods and control which dates allow new accounting activity.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Each branch is divided into calendar months. A month appears in the list once something is posted in it." },
+      { heading: "Period statuses", table: {
+        columns: ["Status", "Meaning"],
+        rows: [
+          ["Open", "Documents and journals dated in it can be saved."],
+          ["On hold", "Temporarily blocked, for example while checking figures. Release it to open it again."],
+          ["Closed", "Locked. Documents and journals dated in it are refused."],
+        ],
+      } },
+      { heading: "How it works", items: [
+        "Choose the branch at the top of the page.",
+        "Periods are closed in order, oldest first.",
+        "Only the most recently closed period can be reopened. A reason is required and kept.",
+        "Closing and reopening need manage permission.",
+      ] },
+      { heading: "Related", related: ["accounting/accounting-home", "accounting/journals-ledger", "accounting/document-flow", "accounting/bank-accounts-settings"] },
+      { heading: "FAQs", faqs: [
+        { question: "Which periods can I close first?", answer: "Periods are closed in order, oldest first." },
+        { question: "Can I reopen an older closed period?", answer: "Only the most recently closed period can be reopened. A reason is required and kept." },
+        { question: "Can I save a journal in an on-hold period?", answer: "No. On hold temporarily blocks dates in that period. Release it to open the period again." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "bank-accounts-settings",
+    title: "Bank accounts and settings",
+    summary: "Set up branch bank accounts and choose how carriage inwards is recorded on supplier bills.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Bank accounts are set up for a branch. Accounting settings are at company level." },
+      { heading: "Bank accounts", items: [
+        "Bank accounts are set up for a branch. Add a name, bank, account number, and currency. If currency is blank, the branch currency is used.",
+        "Each bank account gets its own ledger account and shows its ledger balance.",
+        "When a payment has no account chosen, the account set for its payment method is used.",
+      ] },
+      { heading: "Accounting settings", body: "Accounting settings are at company level. Choose whether carriage inwards (delivery charges on goods you buy) is recorded in Cost of sales or added to the cost of the stock. You can set a minimum bill charge for this treatment to apply. A change applies to bills posted afterwards." },
+      { heading: "Related", related: ["accounting/chart-of-accounts", "accounting/accounting-periods", "accounting/document-flow", "purchases/bills", "purchases/supplier-payments", "sales/payments-and-advances"] },
+      { heading: "FAQs", faqs: [
+        { question: "What currency is used if I leave a bank account's currency blank?", answer: "The branch currency is used." },
+        { question: "Where are payments recorded before bank accounts are linked to payment methods?", answer: "They are recorded to the general Cash and bank account." },
+        { question: "Does changing the carriage inwards setting change old bills?", answer: "No. A change applies to bills posted afterwards." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "amending-posted-bills",
+    title: "Supplier bills that change after posting",
+    summary: "Learn how Accounting handles edits to posted supplier bills and purchase-order lines.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "When a posted supplier bill is edited in Purchases, Accounting keeps the books right automatically." },
+      { heading: "How changes are handled", items: [
+        "Changing lines, quantities, prices, tax codes, or the bill date reverses the old entry and posts the corrected one together when the bill is saved.",
+        "Changing only the reference, notes, or due date posts nothing.",
+        "Both the old and new bill dates must be in open periods. Otherwise saving is refused; make the correction with a credit or debit note dated in an open period.",
+        "A bill line not linked to a purchase order line is left out of the books until linked. The bill shows the amount as not yet posted; linking the line posts the difference.",
+        "The old and new entries stay visible in Journals as a pair that nets to zero.",
+      ] },
+      { heading: "Related", related: ["accounting/document-flow", "accounting/accounting-periods", "accounting/payables", "purchases/bills"] },
+      { heading: "FAQs", faqs: [
+        { question: "Does changing a bill's reference, notes, or due date post an accounting change?", answer: "No. Changing only those fields posts nothing." },
+        { question: "What if either bill date is outside an open period?", answer: "Saving is refused. Make the correction with a credit or debit note dated in an open period." },
+        { question: "When is a bill line included in the books?", answer: "When it is linked to a purchase order line. Until then, the amount is shown as not yet posted." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "tax-in-accounting",
+    title: "Tax in Accounting",
+    summary: "Understand how Sales and Purchases documents affect Output tax and Input tax.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Accounting records tax from Sales and Purchases documents." },
+      { heading: "How tax is recorded", items: [
+        "Sales invoices record Output tax when issued. Credit notes reduce it.",
+        "Supplier bills record Input tax per line. The recoverable part goes to Input tax; any part that cannot be recovered is added to the cost of the stock.",
+        "Supplier credit and debit notes reverse tax on the same basis.",
+      ] },
+      { heading: "Related", related: ["accounting/document-flow", "accounting/amending-posted-bills", "accounting/chart-of-accounts", "sales/invoices", "purchases/bills"] },
+      { heading: "FAQs", faqs: [
+        { question: "What is output tax?", answer: "Output tax is the tax recorded on sales invoices." },
+        { question: "What happens to non-recoverable input tax on a supplier bill?", answer: "It is added to the cost of the stock." },
+        { question: "How do supplier credit and debit notes affect tax?", answer: "They reverse tax on the same basis as the original entry." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "inventory-accounting",
+    title: "Inventory in Accounting: stock ledger",
+    summary: "Review stock valuation, stock cards, reconciliation, and goods received but not yet invoiced.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "The Inventory section in branch Accounting is a read-only report built from stock movements and journals." },
+      { heading: "Tabs", table: {
+        columns: ["Tab", "What it shows"],
+        rows: [
+          ["Stock valuation", "Every item with quantity on hand, average cost, and value at a chosen date. Open an item to see its stock card."],
+          ["Stock card", "Every movement of an item in a date range, with a running quantity and value starting from an opening balance."],
+          ["Reconciliation", "Compares the stock ledger with the Inventory account (1300). It starts from stock value and adjusts for stock timing, opening stock, tax, carriage, and unposted stock events."],
+          ["Goods received not invoiced", "Goods received but not yet billed, grouped by purchase order line with received, invoiced, not invoiced, cost, and value."],
+        ],
+      } },
+      { heading: "How valuation works", items: [
+        "Stock value uses the cost recorded when each movement happened, with FIFO or weighted average costing as set for the company.",
+        "Recoverable Input tax is not part of stock cost.",
+        "Non-recoverable tax and capitalised carriage are added to the Inventory account when the supplier bill is posted, so the Inventory account can be higher than the stock ledger.",
+        "The reconciliation lists this difference and also counts stock events that are not yet posted.",
+      ] },
+      { heading: "Tax on sales", body: "Tax on a sale comes from the tax code on the sales invoice line. It does not depend on the tax paid when the goods were bought." },
+      { heading: "Related", related: ["accounting/document-flow", "accounting/tax-in-accounting", "accounting/amending-posted-bills", "inventory/valuation-and-costing", "inventory/movements", "purchases/bills"] },
+      { heading: "FAQs", faqs: [
+        { question: "Is the Inventory section in Accounting editable?", answer: "No. It is read-only; it is built from stock movements and journals." },
+        { question: "Why can the Inventory account differ from stock ledger value?", answer: "The reconciliation lists timing items, opening stock, non-recoverable tax, capitalised carriage, and unposted stock events." },
+        { question: "Does stock tax paid earlier set the tax on a sale?", answer: "No. Tax on a sale comes from the tax code on the sales invoice line." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "cash-and-bank",
+    title: "Cash and bank",
+    summary: "Use bank accounts, reconcile statements, allocate unassigned payments, and route payment methods.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Cash and bank gives Accounting access to branch bank accounts and reconciliation tools. It is not required for Sales or Purchases to record payments." },
+      { heading: "Tabs", table: {
+        columns: ["Tab", "What it does"],
+        rows: [
+          ["Bank accounts", "Add bank accounts. Each has its own ledger account, such as 1100.001, and shows its ledger balance."],
+          ["Reconciliation", "Match ledger entries with bank statement lines and complete a reconciliation."],
+          ["Unallocated", "List payments in Sales or Purchases that have no bank or cash account chosen. Allocate them to an account."],
+          ["Payment routing", "Choose the bank or cash account used for each payment method when no account is chosen on the payment."],
+        ],
+      } },
+      { heading: "Where a payment posts", steps: [
+        "Use the bank or cash account chosen on the payment, if it belongs to the branch.",
+        "Otherwise use the account set for the payment method under Payment routing.",
+        "Otherwise use Cash on hand for cash.",
+        "Otherwise use Unallocated receipts and payments until someone allocates it.",
+      ] },
+      { heading: "Payment account rules", items: [
+        "A company setting can require an account on every non-cash payment in branches that use Accounting. It is off by default.",
+        "A company without Accounting continues to record payments as before, with no bank account involved.",
+      ] },
+      { heading: "Reconciling a bank account", steps: [
+        "Open Reconciliation, choose the bank account, and press New statement.",
+        "Enter the period, opening balance, and closing balance, then paste statement lines: date, description, and amount.",
+        "For each line, choose the matching ledger entry with the same amount or press Accept all suggestions.",
+        "Enter a line with no ledger entry, such as a bank charge, as a Cash payments or Cash receipts journal, then match it.",
+        "Complete reconciliation when every line is matched and the difference is zero.",
+      ] },
+      { heading: "Outstanding items", body: "Ledger entries that are not on the statement are outstanding items, such as transfers that have not cleared yet." },
+      { heading: "Related", related: ["accounting/bank-accounts-settings", "accounting/journals-ledger", "accounting/accounting-periods", "sales/payments-and-advances", "purchases/supplier-payments"] },
+      { heading: "FAQs", faqs: [
+        { question: "Which account is used if no payment account is chosen?", answer: "Accounting first checks Payment routing, then uses Cash on hand for cash, and otherwise uses Unallocated receipts and payments." },
+        { question: "How does the reconciliation save a statement?", answer: "A statement saves only when the opening balance plus its lines equals the closing balance." },
+        { question: "What should I do about a bank charge with no ledger entry?", answer: "Enter it as a Cash payments or Cash receipts journal, then match it to the statement line." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "income-and-expenses",
+    title: "Income and expenses",
+    summary: "Record day-to-day costs and other income directly in the Ledger.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Use Income and expenses for day-to-day costs and other income that are not goods bought for resale, such as rent, utilities, transport, bank charges, haulier freight, or interest received." },
+      { heading: "Tabs", table: {
+        columns: ["Situation", "What is recorded"],
+        rows: [
+          ["Expense paid now", "Expense up, plus non-recoverable tax; recoverable Input tax up; bank or cash down."],
+          ["Expense still to pay", "The expense and tax are posted as above, but Accrued expenses is used. Pay later reduces Accrued expenses and bank or cash."],
+          ["Income received now", "Bank or cash up; Income up; Output tax up."],
+          ["Income still to receive", "Other receivables up instead of bank or cash; Receive later completes the collection."],
+        ],
+      } },
+      { heading: "Rules", items: [
+        "Choose an ordinary expense or income account. Locked accounts cannot be used, except Carriage inwards for haulier freight.",
+        "Paid to and Received from are free text; there are no customer or supplier records for these entries.",
+        "Void reverses the entry and any payment with a reason. Nothing is deleted.",
+        "Goods bought for resale go through Purchases.",
+      ] },
+      { heading: "Related", related: ["accounting/document-flow", "accounting/journals-ledger", "accounting/cash-and-bank", "accounting/tax-in-accounting", "purchases/bills"] },
+      { heading: "FAQs", faqs: [
+        { question: "When should I use Income and expenses instead of Purchases?", answer: "Use it for day-to-day costs and income that are not goods bought for resale. Goods bought for resale go through Purchases." },
+        { question: "Can I choose Paid to or Received from from Customers or Suppliers?", answer: "No. Paid to and Received from are free-text fields; this screen does not create customer or supplier records." },
+        { question: "What happens when I void an income or expense entry?", answer: "It reverses the entry and its payment, if any, with a reason. Nothing is deleted." },
+      ] },
+    ],
+  },
+]
+
 const plannedTopicRows = [
   ["products", "overview", "Products overview", "A map of the product catalogue and pricing tools.", "live"],
   ["products", "catalogue", "Product catalogue", "Search and review shared products and their details."],
@@ -343,6 +796,11 @@ const plannedTopicRows = [
   ["reference", "statuses", "Status reference", "A quick table of document workflow statuses."],
   ["reference", "settings-index", "Settings index", "Find settings, their locations, and defaults."],
   ["reference", "changelog", "Changelog", "Review dated changes to ZERP-8."],
+  ["accounting", "tax-returns-and-settlement", "Taxation: tax returns and settlement", "Tax returns and settlement are planned and not yet available."],
+  ["accounting", "fixed-assets", "Fixed assets", "Fixed assets are planned and not yet available."],
+  ["accounting", "year-end-close-currency-revaluation-consolidation", "Year-end close, currency revaluation and consolidation across branches", "Year-end close, currency revaluation, and branch consolidation are planned and not yet available."],
+  ["accounting", "financial-reports", "Financial reports (profit and loss, balance sheet, cash flow)", "Financial reports are planned and not yet available."],
+  ["accounting", "import-bank-statements", "Importing bank statement files", "Importing bank statement files is planned and not yet available."],
 ]
 
 const faqTopics = [
@@ -388,6 +846,7 @@ const faqTopicRows = [
 
 export const docsRegistry = [
   ...liveTopics,
+  ...accountingTopics,
   ...plannedTopicRows.map(([module, slug, title, summary, status = "planned"]) => ({
     module,
     slug,

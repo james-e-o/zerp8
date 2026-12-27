@@ -19,6 +19,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { PaidIntoField, usePaymentAccounts } from '@/components/modules/sales/payment-account-shared'
+import { DiscountApprovalNotice, useDiscountApproval } from '@/components/modules/sales/discount-approval'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatDate, toDateInput, useMoney } from '@/components/modules/sales/quotation-shared'
 import { InvoiceStatusPill, PAYMENT_METHODS, balanceOf, methodLabel } from '@/components/modules/sales/invoice-shared'
@@ -35,6 +37,9 @@ export default function Page() {
   const salesBase = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales`
 
   const [invoice, setInvoice] = useState(null)
+  const [approvalTick, setApprovalTick] = useState(0)
+  const accounts = usePaymentAccounts(branchId)
+  const approval = useDiscountApproval(invoice?.discount_needs_approval, invoice?.approval_request, approvalTick)
   const [lines, setLines] = useState([])
   const [payments, setPayments] = useState([])
   const [refunds, setRefunds] = useState([])
@@ -46,7 +51,7 @@ export default function Page() {
   const [cancelReason, setCancelReason] = useState('')
   const [refundMethod, setRefundMethod] = useState('bank_transfer') // branch default (Sales settings > Returns)
   const [advanceLeft, setAdvanceLeft] = useState(0) // the customer's open advances, usable on this invoice
-  const [pay, setPay] = useState({ amount: '', method: 'bank_transfer', reference: '', paidOn: '', note: '' })
+  const [pay, setPay] = useState({ amount: '', method: 'bank_transfer', reference: '', paidOn: '', note: '', account: '' })
   const [candidates, setCandidates] = useState([]) // lines that can still be credited
   const [creditQty, setCreditQty] = useState({}) // invoice line id -> quantity to credit
   const [creditReason, setCreditReason] = useState('')
@@ -58,7 +63,7 @@ export default function Page() {
       .from('sales_invoices')
       .select(
         `id, invoice_number, status, issued_at, due_date, subtotal, discount_total, vat_total, total, credited, paid, notes, payment_terms,
-         cancelled_at, cancel_reason, created_at,
+         cancelled_at, cancel_reason, created_at, discount_needs_approval, approval_request,
          customer:customers!sales_invoices_customer_fkey ( id, name, customer_number ),
          order:sales_orders!sales_invoices_sales_order_fkey ( id, order_number )`
       )
@@ -199,7 +204,7 @@ export default function Page() {
   }
 
   const openRefund = () => {
-    setPay({ amount: String(refundable), method: refundMethod, reference: '', paidOn: toDateInput(new Date()), note: '' })
+    setPay({ amount: String(refundable), method: refundMethod, reference: '', paidOn: toDateInput(new Date()), note: '', account: '' })
     setAction('refund')
   }
 
@@ -222,6 +227,7 @@ export default function Page() {
         p_reference: pay.reference || null,
         p_refunded_at: pay.paidOn ? new Date(pay.paidOn).toISOString() : null,
         p_note: pay.note || null,
+        p_account: pay.account || null,
       },
       'Refund recorded.',
       'Could not record the refund.'
@@ -232,7 +238,7 @@ export default function Page() {
   }
 
   const openPay = () => {
-    setPay({ amount: String(balanceOf(invoice)), method: 'bank_transfer', reference: '', paidOn: toDateInput(new Date()), note: '' })
+    setPay({ amount: String(balanceOf(invoice)), method: 'bank_transfer', reference: '', paidOn: toDateInput(new Date()), note: '', account: '' })
     setAction('pay')
   }
 
@@ -255,6 +261,7 @@ export default function Page() {
         p_reference: pay.reference || null,
         p_paid_at: pay.paidOn ? new Date(pay.paidOn).toISOString() : null,
         p_note: pay.note || null,
+        p_account: pay.account || null,
       },
       'Payment recorded.',
       'Could not record the payment.'
@@ -288,7 +295,7 @@ export default function Page() {
             <>
               <Button asChild variant="outline" className="h-8 text-xs"><Link href={`${salesBase}/invoices/sales-invoices/${invoiceId}/edit`}>Edit</Link></Button>
               <Button type="button" variant="outline" className="h-8 text-xs text-red-600" disabled={working} onClick={() => setAction('cancel')}>Cancel draft</Button>
-              <Button type="button" className="h-8 bg-core text-xs text-white" disabled={working} onClick={() => setAction('issue')}>Issue invoice</Button>
+              <Button type="button" className="h-8 bg-core text-xs text-white" disabled={working || !['not_needed', 'approved'].includes(approval)} onClick={() => setAction('issue')}>Issue invoice</Button>
             </>
           )}
           {canCancelPosted && (
@@ -307,6 +314,9 @@ export default function Page() {
         <p className="rounded-sm border border-red-200 bg-red-50 p-2 text-red-700 print:hidden">
           Cancelled on {formatDate(invoice.cancelled_at)}{invoice.cancel_reason ? `: ${invoice.cancel_reason}` : '.'}
         </p>
+      )}
+      {invoice.status === 'draft' && (
+        <DiscountApprovalNotice docType="invoice" docId={invoiceId} state={approval} onChanged={() => { setApprovalTick((n) => n + 1); load() }} />
       )}
       {invoice.status === 'draft' && (
         <p className="rounded-sm border border-amber-200 bg-amber-50 p-2 text-amber-800 print:hidden">
@@ -532,6 +542,7 @@ export default function Page() {
                 {PAYMENT_METHODS.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
               </select>
             </label>
+            <PaidIntoField accounts={accounts} value={pay.account} onChange={(value) => setPay({ ...pay, account: value })} />
             <label className="block text-[10px] text-muted-foreground">
               Reference
               <Input value={pay.reference} onChange={(event) => setPay({ ...pay, reference: event.target.value })} className="mt-0.5 h-8 text-xs" placeholder="Transfer or receipt no." />
@@ -569,6 +580,7 @@ export default function Page() {
                 {PAYMENT_METHODS.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
               </select>
             </label>
+            <PaidIntoField accounts={accounts} value={pay.account} onChange={(value) => setPay({ ...pay, account: value })} />
             <label className="block text-[10px] text-muted-foreground">
               Reference
               <Input value={pay.reference} onChange={(event) => setPay({ ...pay, reference: event.target.value })} className="mt-0.5 h-8 text-xs" placeholder="Transfer or receipt no." />

@@ -1,20 +1,19 @@
 import { redirect } from "next/navigation";
-import { isModuleEnabledServer } from "@/lib/module-access-server";
-import { createSupabaseServerClient } from "@/config/supabaseServer";
+import { getBranchModuleAccessServer } from "@/lib/module-access-server";
 import ProductsLayoutClient from "./productsLayoutClient";
 
 export default async function ProductsLayout({ params, children }) {
-  const { u, companyId, branchId } = await params;
-  const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { companyId, branchId } = await params;
 
-  if (!companyId) redirect("/dashboard");
+  if (!companyId || !branchId) redirect("/dashboard");
 
-  await supabase.from("branches").select("id").eq("id", branchId).maybeSingle();
+  // What can THIS branch do in Products?
+  //   "full"      -> normal use (reason "grace" = the plan ended and the grace days are running)
+  //   "read_only" -> view only; the module shell shows ONE banner with the reason
+  //   "none"      -> never had the module here
+  const access = await getBranchModuleAccessServer(companyId, branchId, "products");
 
-  const isProductsEnabled = await isModuleEnabledServer(companyId, "products");
-
-  if (!isProductsEnabled) {
+  if (access.level === "none") {
     redirect(`/dashboard/company/${companyId}/branches/${branchId}/module-unauthorized?module=products`);
   }
 
@@ -35,6 +34,7 @@ export default async function ProductsLayout({ params, children }) {
       title="Products"
       items={navigationItems}
       basePath={`/dashboard/company/${companyId}/branches/${branchId}/modules/products`}
+      access={access}
     >
       {children}
     </ProductsLayoutClient>

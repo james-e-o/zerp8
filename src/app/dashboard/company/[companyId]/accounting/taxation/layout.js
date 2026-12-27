@@ -1,12 +1,25 @@
-import SectionShell from '@/components/modules/accounting/section-shell'
-import { accountingRoots } from '@/components/modules/accounting/paths'
+'use client'
 
-export default async function TaxationLayout({ children, params }) {
-  const { companyId } = await params
-  const roots = accountingRoots({ companyId })
+import { useParams } from 'next/navigation'
+import PageHeader from '@/components/PageHeader'
+import TabNav from '@/components/modules/sales/TabNav'
+
+const TABS = [
+  { label: 'Tax codes', value: 'tax-codes' },
+  { label: 'Registrations', value: 'registrations' },
+  { label: 'Returns', value: 'returns' },
+  { label: 'Tax ledger', value: 'tax-ledger' },
+]
+
+export default function TaxationLayout({ children }) {
+  const { companyId } = useParams()
+  const basePath = `/dashboard/company/${companyId}/accounting/taxation`
+
   return (
-    <SectionShell scope="company" section="taxation" basePath={`${roots.company}/taxation`}>
-      {children}
-    </SectionShell>
+    <div className="flex h-full flex-col overflow-hidden">
+      <PageHeader title="Taxation" description="Tax registrations, returns and the tax ledger." />
+      <TabNav tabs={TABS} basePath={basePath} defaultValue={TABS[0].value} />
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">{children}</div>
+    </div>
   )
 }

@@ -15,6 +15,7 @@ const DEFAULT_FORMATS = {
   quotation: 'QT-{YY}{MM}{DD}-{RAND}',
   order: 'SO-{YY}{MM}{DD}-{RAND}',
   customer: 'CUS-{YY}{MM}-{RAND}',
+  delivery: 'DL-{YY}{MM}{DD}-{RAND}',
 }
 
 function preview(format, fallback) {
@@ -28,16 +29,16 @@ function preview(format, fallback) {
 }
 
 // Sales Settings > General. Saved per branch. Empty number formats mean "use the default".
-export default function Page() {
+export default function SalesGeneralSettingsPage() {
   const { branchId } = useParams()
 
   const [reserve, setReserve] = useState(true)
-  const [vatRate, setVatRate] = useState('7.5')
   const [validDays, setValidDays] = useState('')
   const [paymentTerms, setPaymentTerms] = useState('Due on receipt')
   const [quotationFormat, setQuotationFormat] = useState('')
   const [orderFormat, setOrderFormat] = useState('')
   const [customerFormat, setCustomerFormat] = useState('')
+  const [deliveryFormat, setDeliveryFormat] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -55,12 +56,12 @@ export default function Page() {
         toast.error(message)
       } else {
         setReserve(data.reserve_stock_on_order !== false)
-        setVatRate(String(data.default_vat_rate ?? 7.5))
         setValidDays(data.quotation_valid_days == null ? '' : String(data.quotation_valid_days))
         setPaymentTerms(data.default_payment_terms || 'Due on receipt')
         setQuotationFormat(data.quotation_number_format || '')
         setOrderFormat(data.order_number_format || '')
         setCustomerFormat(data.customer_number_format || '')
+        setDeliveryFormat(data.delivery_number_format || '')
       }
       setLoading(false)
     }
@@ -78,7 +79,6 @@ export default function Page() {
   const handleSubmit = async (event) => {
     event.preventDefault()
     setErrorMessage('')
-    if (vatRate === '' || Number(vatRate) < 0 || Number(vatRate) > 100) return fail('VAT rate must be between 0 and 100.')
     if (validDays !== '' && (Number(validDays) < 1 || Number(validDays) > 365 || !Number.isInteger(Number(validDays)))) {
       return fail('Quotations can be valid for 1 to 365 whole days.')
     }
@@ -91,12 +91,12 @@ export default function Page() {
       p_branch: branchId,
       p_values: {
         reserve_stock_on_order: reserve,
-        default_vat_rate: Number(vatRate),
         quotation_valid_days: validDays === '' ? null : Number(validDays),
         default_payment_terms: paymentTerms,
         quotation_number_format: quotationFormat,
         order_number_format: orderFormat,
         customer_number_format: customerFormat,
+        delivery_number_format: deliveryFormat,
       },
     })
     setSaving(false)
@@ -131,9 +131,7 @@ export default function Page() {
 
         <Section title="Tax and quotations">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Default VAT rate (%)">
-              <Input type="number" min="0" max="100" step="0.1" value={vatRate} onChange={(event) => setVatRate(event.target.value)} className="mt-1 h-8 text-xs" />
-            </Field>
+            <p className="text-muted-foreground sm:col-span-2">Tax is chosen on every line with a sales tax code (Tax codes), so there is no default VAT rate.</p>
             <Field label="New quotations are valid for (days)" hint="Leave empty for no default date.">
               <Input type="number" min="1" max="365" value={validDays} onChange={(event) => setValidDays(event.target.value)} className="mt-1 h-8 text-xs" />
             </Field>
@@ -162,6 +160,9 @@ export default function Page() {
             </Field>
             <Field label="Customers" hint={`Example: ${preview(customerFormat, DEFAULT_FORMATS.customer)}`}>
               <Input value={customerFormat} onChange={(event) => setCustomerFormat(event.target.value)} placeholder={DEFAULT_FORMATS.customer} maxLength={40} className="mt-1 h-8 text-xs" />
+            </Field>
+            <Field label="Deliveries" hint={`Example: ${preview(deliveryFormat, DEFAULT_FORMATS.delivery)}`}>
+              <Input value={deliveryFormat} onChange={(event) => setDeliveryFormat(event.target.value)} placeholder={DEFAULT_FORMATS.delivery} maxLength={40} className="mt-1 h-8 text-xs" />
             </Field>
           </div>
           <p className="text-muted-foreground">A new format applies to documents created from now on. Existing numbers do not change.</p>

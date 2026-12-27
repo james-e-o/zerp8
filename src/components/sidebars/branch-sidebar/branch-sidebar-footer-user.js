@@ -9,12 +9,12 @@ import supabase from "../../../config/supabaseClient"
 import { toast } from "sonner"
 import ThemeMenuItem from "@/components/theme-menu-item"
 
-export function BranchSidebarFooterUser({ user, companyId, branch }) {
+export function BranchSidebarFooterUser({ user, companyId, company, branch }) {
   const { isMobile } = useSidebar()
   const router = useRouter()
 
-  const branchName = branch?.name?.trim() || "Branch"
-  const branchInitial = branch?.isheadoffice ? "HO" : branchName.charAt(0).toUpperCase()
+  const entityName = branch?.name?.trim() || company?.name?.trim() || "Branch"
+  const entityInitial = branch?.isheadoffice ? "HO" : entityName.charAt(0).toUpperCase()
 
   const handleLogout = async () => {
     try {
@@ -34,10 +34,10 @@ export function BranchSidebarFooterUser({ user, companyId, branch }) {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" variant="ghost" className="data-[state=open]:bg-transparent cursor-pointer data-[state=open]:border-0 border-0 hover:bg-transparent hover:text-zinc-700 data-[state=open]:text-black">
               <Avatar className="items-center border inline-flex rounded-full size-7 justify-center">
-                <AvatarFallback className="rounded-lg text-base text-core font-bold uppercase">{branchInitial}</AvatarFallback>
+                <AvatarFallback className="rounded-lg text-base text-core font-bold uppercase">{entityInitial}</AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-xs leading-tight">
-                <span className="truncate font-semibold">{branchName}</span>
+                <span className="truncate font-semibold">{entityName}</span>
               </div>
               <ChevronsUpDown className="ml-auto size-4" />
             </SidebarMenuButton>
@@ -46,10 +46,10 @@ export function BranchSidebarFooterUser({ user, companyId, branch }) {
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarFallback className="rounded-lg font-semibold text-core uppercase">{branchInitial}</AvatarFallback>
+                  <AvatarFallback className="rounded-lg font-semibold text-core uppercase">{entityInitial}</AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{branchName}</span>
+                  <span className="truncate font-medium">{entityName}</span>
                   <span className="truncate text-xs">{user?.email}</span>
                 </div>
               </div>
@@ -59,7 +59,7 @@ export function BranchSidebarFooterUser({ user, companyId, branch }) {
             <DropdownMenuGroup>
               <DropdownMenuItem>
                 <Building2 className="size-4 text-army" />
-                <span>Branch Info</span>
+                <span>{branch ? "Branch Info" : "Company Info"}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
 

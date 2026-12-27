@@ -1,5 +1,5 @@
-import PlannedPage from '@/components/modules/accounting/planned-page'
+import { InventoryReconciliation } from '@/components/modules/accounting/stock-reports'
 
 export default function Page() {
-  return <PlannedPage scope="branch" section="inventory" tab="reconciliation" />
+  return <InventoryReconciliation />
 }

@@ -19,6 +19,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { formatDate, useMoney } from '@/components/modules/sales/quotation-shared'
+import { DiscountApprovalNotice, useDiscountApproval } from '@/components/modules/sales/discount-approval'
 import { ProformaStatusPill, isProformaExpired } from '@/components/modules/sales/proforma-shared'
 
 // Proforma detail. The whole page lives here (nothing else uses it).
@@ -33,6 +34,8 @@ export default function Page() {
   const base = `${salesBase}/invoices/proforma-invoices`
 
   const [proforma, setProforma] = useState(null)
+  const [approvalTick, setApprovalTick] = useState(0)
+  const approval = useDiscountApproval(proforma?.discount_needs_approval, proforma?.approval_request, approvalTick)
   const [lines, setLines] = useState([])
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
@@ -47,7 +50,7 @@ export default function Page() {
       .from('proforma_invoices')
       .select(
         `id, proforma_number, status, valid_until, discount_type, discount_value, apply_vat, vat_rate, notes,
-         subtotal, discount_total, vat_total, total, sent_at, converted_at, cancelled_at, cancel_reason, created_at,
+         subtotal, discount_total, vat_total, total, discount_needs_approval, approval_request, sent_at, converted_at, cancelled_at, cancel_reason, created_at,
          customer:customers!proforma_invoices_customer_fkey ( id, name, customer_number ),
          order:sales_orders!proforma_invoices_sales_order_fkey ( id, order_number ),
          invoice:sales_invoices!proforma_invoices_converted_invoice_fkey ( id, invoice_number )`
@@ -131,6 +134,7 @@ export default function Page() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 py-3 text-xs">
+      {open && <DiscountApprovalNotice docType="proforma" docId={proformaId} state={approval} onChanged={() => { setApprovalTick((n) => n + 1); load() }} />}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-bold tracking-tight text-slate-900">{proforma.proforma_number}</h2>
@@ -145,7 +149,7 @@ export default function Page() {
                 <Button type="button" variant="outline" className="h-8 text-xs" disabled={working} onClick={handleSent}>Mark as sent</Button>
               )}
               <Button type="button" variant="outline" className="h-8 text-xs text-red-600" disabled={working} onClick={() => setAction('cancel')}>Cancel</Button>
-              <Button type="button" className="h-8 bg-core text-xs text-white" disabled={working || expired} onClick={() => setAction('convert')}>Convert to invoice</Button>
+              <Button type="button" className="h-8 bg-core text-xs text-white" disabled={working || expired || !['not_needed', 'approved'].includes(approval)} onClick={() => setAction('convert')}>Convert to invoice</Button>
             </>
           )}
         </div>

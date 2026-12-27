@@ -23,7 +23,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { ReturnPill, formatDate, useMoney } from '@/components/modules/sales/quotation-shared'
+import { OrderStatusBadge, OrderTags } from '@/components/modules/sales/order-status-tags'
 import { InvoiceStatusPill } from '@/components/modules/sales/invoice-shared'
+import { TaxCodeSelect, formatRate, missingTaxMessage, useOutputTaxCodes } from '@/components/modules/sales/sales-tax-shared'
 import { DeliveryStatusPill } from '@/components/modules/sales/delivery-shared'
 import { useQuotationCatalog, resolveQuotationPrice } from '@/components/modules/sales/quotation-catalog'
 
@@ -60,6 +62,7 @@ export default function SalesOrderDetailPage({ orderId }) {
   const [completeNote, setCompleteNote] = useState('')
   const [editing, setEditing] = useState(false)
   const [editLines, setEditLines] = useState([])
+  const { taxCodes } = useOutputTaxCodes(branchId, new Date().toISOString().slice(0, 10))
   const [editReason, setEditReason] = useState('')
   const [addOpen, setAddOpen] = useState(false)
 
@@ -70,13 +73,13 @@ export default function SalesOrderDetailPage({ orderId }) {
       .from('sales_orders')
       .select(
         `id, order_number, status, order_date, requested_delivery_date, promised_delivery_date, notes, currency,
-         discount_type, discount_value, apply_vat, vat_rate, subtotal, discount_total, vat_total, total,
+         discount_type, discount_value, subtotal, discount_total, vat_total, total,
          reserve_stock, return_status, cancel_reason, cancelled_at, confirmed_at, completed_at, completion_note, quotation, duplicated_from,
          customer:customers!sales_orders_customer_fkey ( id, name, customer_number, email, phone, address ),
          warehouse:warehouses!sales_orders_warehouse_fkey ( * ),
          sales_order_line_items ( id, description_snapshot, variant_label_snapshot, sku_snapshot, quantity_ordered,
                                   quantity_delivered, quantity_invoiced, quantity_returned, quantity_cancelled, unit_price_snapshot, discount_type, discount_value,
-                                  line_total, position )`
+                                  line_total, position, tax_code, tax_rate, tax_amount, tax:tax_codes ( code ) )`
       )
       .eq('id', orderId)
       .eq('branch', branchId)
@@ -298,6 +301,7 @@ export default function SalesOrderDetailPage({ orderId }) {
           detail: [line.variant_label_snapshot, line.sku_snapshot].filter(Boolean).join(' · '),
           quantity: String(Number(line.quantity_ordered)),
           unitPrice: String(Number(line.unit_price_snapshot)),
+          taxCodeId: line.tax_code || '',
           priceLock: locks[line.id] || '',
           floor: Math.max(Number(line.quantity_delivered), Number(line.quantity_invoiced)),
           locked: Number(line.quantity_delivered) > 0 || Number(line.quantity_invoiced) > 0 || Number(line.quantity_returned) > 0 || Boolean(locks[line.id]),
@@ -332,13 +336,19 @@ export default function SalesOrderDetailPage({ orderId }) {
         return
       }
     }
+    const taxProblem = missingTaxMessage(editLines, () => true)
+    if (taxProblem) {
+      toast.error(taxProblem)
+      return
+    }
     const payload = editLines.map((row) =>
       row.id
-        ? { id: row.id, quantity: Number(row.quantity), unit_price: Number(row.unitPrice) }
+        ? { id: row.id, quantity: Number(row.quantity), unit_price: Number(row.unitPrice), tax_code: row.taxCodeId }
         : {
             variant: row.variant,
             quantity: Number(row.quantity),
             unit_price: Number(row.unitPrice),
+            tax_code: row.taxCodeId,
             description_snapshot: row.description,
             variant_label_snapshot: row.variantLabel || '',
             sku_snapshot: row.sku || '',
@@ -506,6 +516,7 @@ export default function SalesOrderDetailPage({ orderId }) {
               <th className="px-3 py-2 text-right font-medium print:hidden">Invoiced</th>
               <th className="px-3 py-2 text-right font-medium">Unit price</th>
               <th className="px-3 py-2 text-right font-medium">Discount</th>
+              <th className="px-3 py-2 text-right font-medium">Tax code</th>
               <th className="px-3 py-2 text-right font-medium">Line total</th>
               <th className="px-3 py-2 text-left font-medium print:hidden">Price</th>
             </tr>
@@ -530,6 +541,9 @@ export default function SalesOrderDetailPage({ orderId }) {
                       <Input type="number" min="0" step="any" value={row.unitPrice} disabled={Boolean(row.priceLock)} onChange={(event) => updateEditLine(index, { unitPrice: event.target.value })} className="ml-auto h-8 w-28 text-right text-xs" />
                     </td>
                     <td className="px-3 py-2 text-right text-muted-foreground">—</td>
+                    <td className="px-3 py-2 text-right">
+                      <TaxCodeSelect value={row.taxCodeId} taxCodes={taxCodes} disabled={Boolean(row.priceLock)} onChange={(value) => updateEditLine(index, { taxCodeId: value })} />
+                    </td>
                     <td className="px-3 py-2 text-right font-medium">{money(Number(row.quantity || 0) * Number(row.unitPrice || 0))}</td>
                     <td className="px-3 py-2 print:hidden">
                       {row.priceLock ? <span className="text-amber-700">Price locked by {row.priceLock}</span> : <span className="text-muted-foreground">Price editable</span>}
@@ -557,6 +571,7 @@ export default function SalesOrderDetailPage({ orderId }) {
                     <td className="px-3 py-2 text-right text-muted-foreground">
                       {Number(line.discount_value) > 0 ? (line.discount_type === 'percentage' ? `${Number(line.discount_value)}%` : money(line.discount_value)) : '—'}
                     </td>
+                    <td className="px-3 py-2 text-right text-[11px]">{line.tax?.code ? <span>{line.tax.code} <span className="text-muted-foreground">({formatRate(line.tax_rate)})</span></span> : <span className="text-red-600">None</span>}</td>
                     <td className="px-3 py-2 text-right font-medium">{money(line.line_total)}</td>
                     <td className="px-3 py-2 print:hidden">
                       {locks[line.id] ? (
@@ -574,7 +589,7 @@ export default function SalesOrderDetailPage({ orderId }) {
         <div className="mt-4 ml-auto w-full max-w-xs space-y-1.5">
           <Row label="Subtotal" value={money(order.subtotal)} />
           {Number(order.discount_total) > 0 && <Row label="Discounts" value={`-${money(order.discount_total)}`} />}
-          {order.apply_vat && <Row label={`VAT (${Number(order.vat_rate)}%)`} value={`+${money(order.vat_total)}`} />}
+          <Row label="Tax (per line)" value={`+${money(order.vat_total)}`} />
           <div className="my-2 border-t border-dashed border-border" />
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold">Total</span>
@@ -910,64 +925,5 @@ function AddItemDialog({ branchId, onClose, onAdd }) {
         )}
       </DialogContent>
     </Dialog>
-  )
-}
-
-// Order status pill + the three tags (Delivery / Invoicing / Payment). This is its own file so the shared
-// quotation-shared.jsx is not touched. 'fulfilled' now reads "Delivered" (the system sets it when everything is
-// delivered); "Completed" is the manual seal made by the Complete order button.
-const STATUS = {
-  draft: ['Draft', 'bg-muted text-muted-foreground'],
-  open: ['Open', 'bg-blue-50 text-blue-700'],
-  partially_fulfilled: ['Partially fulfilled', 'bg-amber-50 text-amber-700'],
-  fulfilled: ['Delivered', 'bg-emerald-50 text-emerald-700'],
-  completed: ['Completed', 'bg-slate-800 text-white'],
-  cancelled: ['Cancelled', 'bg-red-50 text-red-700'],
-  cancelled_partial: ['Cancelled - Partially fulfilled', 'bg-red-50 text-red-700'],
-}
-
-const TAGS = {
-  delivery: {
-    not_delivered: ['Not delivered', 'bg-muted text-muted-foreground'],
-    partly_delivered: ['Partly delivered', 'bg-amber-50 text-amber-700'],
-    delivered: ['Delivered', 'bg-emerald-50 text-emerald-700'],
-  },
-  invoicing: {
-    not_invoiced: ['Not invoiced', 'bg-muted text-muted-foreground'],
-    partly_invoiced: ['Partly invoiced', 'bg-amber-50 text-amber-700'],
-    invoiced: ['Invoiced', 'bg-emerald-50 text-emerald-700'],
-  },
-  payment: {
-    no_invoice: ['No invoice', 'bg-muted text-muted-foreground'],
-    unpaid: ['Unpaid', 'bg-red-50 text-red-700'],
-    partly_paid: ['Partly paid', 'bg-amber-50 text-amber-700'],
-    paid: ['Paid', 'bg-emerald-50 text-emerald-700'],
-  },
-}
-
-function Pill({ label, style }) {
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-sm px-1.5 py-0.5 text-[10px] font-medium ${style}`}>{label}</span>
-}
-
-function OrderStatusBadge({ status }) {
-  const [label, style] = STATUS[status] || [status || '—', 'bg-muted text-muted-foreground']
-  return <Pill label={label} style={style} />
-}
-
-// tags = one row of sales_order_status_tags(); renders nothing for draft / cancelled orders (their tags are null).
-function OrderTags({ tags, showWarnings = true }) {
-  if (!tags || !tags.delivery_tag) return null
-  const pick = (kind, key) => TAGS[kind][key]
-  const items = [
-    ['Delivery', pick('delivery', tags.delivery_tag)],
-    ['Invoicing', pick('invoicing', tags.invoicing_tag)],
-    ['Payment', pick('payment', tags.payment_tag)],
-  ]
-  return (
-    <span className="flex flex-wrap items-center gap-1">
-      {items.map(([title, entry]) => (entry ? <span key={title} title={title}><Pill label={entry[0]} style={entry[1]} /></span> : null))}
-      {showWarnings && tags.delivered_not_invoiced && <Pill label="Delivered, not invoiced" style="bg-orange-50 text-orange-700" />}
-      {showWarnings && tags.invoiced_not_delivered && <Pill label="Invoiced, not delivered" style="bg-orange-50 text-orange-700" />}
-    </span>
   )
 }

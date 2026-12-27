@@ -1,20 +1,19 @@
 import { redirect } from "next/navigation";
-import { isModuleEnabledServer } from "@/lib/module-access-server";
-import { createSupabaseServerClient } from "@/config/supabaseServer";
+import { getBranchModuleAccessServer } from "@/lib/module-access-server";
 import SalesLayoutClient from "./salesLayoutClient";
 
 export default async function SalesLayout({ params, children }) {
-  const { u, companyId, branchId } = await params;
-  const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { companyId, branchId } = await params;
 
-  if (!companyId) redirect("/dashboard");
+  if (!companyId || !branchId) redirect("/dashboard");
 
-  await supabase.from("branches").select("id").eq("id", branchId).maybeSingle();
+  // What can THIS branch do in Sales?
+  //   "full"      -> normal use (reason "grace" = the plan ended and the grace days are running)
+  //   "read_only" -> view only; the module shell shows ONE banner with the reason
+  //   "none"      -> never had the module here
+  const access = await getBranchModuleAccessServer(companyId, branchId, "sales");
 
-  const isSalesEnabled = await isModuleEnabledServer(companyId, "sales");
-
-  if (!isSalesEnabled) {
+  if (access.level === "none") {
     redirect(`/dashboard/company/${companyId}/branches/${branchId}/unauthorized?module=sales`);
   }
 
@@ -38,9 +37,9 @@ export default async function SalesLayout({ params, children }) {
       title="Sales"
       items={navigationItems}
       basePath={`/dashboard/company/${companyId}/branches/${branchId}/modules/sales`}
+      access={access}
     >
       {children}
     </SalesLayoutClient>
   );
 }
-

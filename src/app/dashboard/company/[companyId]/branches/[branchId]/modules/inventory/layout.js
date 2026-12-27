@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation";
-import { getModuleAccessLevelServer } from "@/lib/module-access-server";
+import { getBranchModuleAccessServer } from "@/lib/module-access-server";
 import { createSupabaseServerClient } from "@/config/supabaseServer";
 import InventoryLayoutClient from "./inventoryLayoutClient";
 
 export default async function InventoryLayout({ params, children }) {
-  const { u, companyId, branchId } = await params;
+  const { companyId, branchId } = await params;
+
+  if (!companyId || !branchId) redirect("/dashboard");
+
   const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
-
-  if (!companyId) redirect("/dashboard");
 
   const { data: branchData } = await supabase
     .from("branches")
@@ -22,14 +23,13 @@ export default async function InventoryLayout({ params, children }) {
     .eq("id", companyId)
     .single();
 
-  // "full"      -> normal use
-  // "read_only" -> subscription no longer includes Inventory but the company has history here:
-  //                pages load and a banner explains
-  // "none"      -> never had the module and has no data here: send them to subscriptions
-  //                instead of showing a module they should not see
-  const accessLevel = await getModuleAccessLevelServer(companyId, "inventory");
+  // What can THIS branch do in Inventory?
+  //   "full"      -> normal use (reason "grace" = the plan ended and the grace days are running)
+  //   "read_only" -> view only; the module shell shows ONE banner with the reason
+  //   "none"      -> never had the module here
+  const access = await getBranchModuleAccessServer(companyId, branchId, "inventory");
 
-  if (accessLevel === "none") {
+  if (access.level === "none") {
     redirect(`/dashboard/company/${companyId}/subscriptions`);
   }
 
@@ -67,7 +67,7 @@ export default async function InventoryLayout({ params, children }) {
       profile={profile}
       company={companyData}
       branch={currentBranch}
-      accessLevel={accessLevel}
+      access={access}
     >
       {children}
     </InventoryLayoutClient>

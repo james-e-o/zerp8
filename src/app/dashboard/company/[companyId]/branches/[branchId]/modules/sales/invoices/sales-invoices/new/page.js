@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import SalesInvoiceLineItemsTable, { invoiceLineNet } from '@/components/modules/sales/sales-invoice-line-items-table'
 import { toDateInput, useMoney, useSalesSettings } from '@/components/modules/sales/quotation-shared'
 import { describeDiscount, promotionState } from '@/components/modules/sales/promotion-shared'
+import { DiscountApprovalDialog } from '@/components/modules/sales/discount-approval'
 
 // Used by sales-invoices/new/page.js and sales-invoices/[invoiceId]/edit/page.js (two pages, so it stays a component).
 // An invoice is always raised on a sales order. The customer, the products and the prices come from the order
@@ -48,6 +49,7 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
   const [discountType, setDiscountType] = useState('amount')
   const [discountValue, setDiscountValue] = useState('0')
   const [promotionId, setPromotionId] = useState('')
+  const [approvalFor, setApprovalFor] = useState(null) // the saved draft that needs its discount approved
   const [promotions, setPromotions] = useState([])
   const [saved, setSaved] = useState(null) // a draft's own lines (quantity and discount), by order line
   const [loading, setLoading] = useState(Boolean(invoiceId))
@@ -146,10 +148,10 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
     async function loadOrder() {
       const { data, error } = await supabase
         .from('sales_orders')
-        .select(`id, order_number, status, apply_vat, vat_rate,
+        .select(`id, order_number, status,
                  customer:customers!sales_orders_customer_fkey ( name ),
                  lines:sales_order_line_items ( id, description_snapshot, variant_label_snapshot, sku_snapshot, quantity_ordered, quantity_delivered,
-                                                quantity_invoiced, quantity_cancelled, line_total, position )`)
+                                                quantity_invoiced, quantity_cancelled, line_total, position, tax_rate, tax:tax_codes ( code ) )`)
         .eq('id', orderId)
         .maybeSingle()
       if (cancelled) return
@@ -169,7 +171,10 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
           return {
             id: line.id,
             description: line.description_snapshot || 'Item',
-            detail: [line.variant_label_snapshot, line.sku_snapshot].filter(Boolean).join(' · '),
+            detail: line.variant_label_snapshot || '',
+            sku: line.sku_snapshot || '',
+            taxCode: line.tax?.code || '',
+            taxRate: Number(line.tax_rate || 0),
             ordered,
             delivered,
             invoiced: Number(line.quantity_invoiced),
@@ -203,7 +208,12 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
     const value = Math.max(0, effectiveValue)
     const discount = effectiveType === 'percentage' ? Math.round(subtotal * Math.min(100, value)) / 100 : Math.min(subtotal, value)
     const taxable = Math.max(subtotal - discount, 0)
-    const vat = order?.apply_vat ? Math.round(taxable * Number(order.vat_rate || 0)) / 100 : 0
+    // Tax per line: each line's own rate, after its share of the whole-document discount (as the database does).
+    const vat = rows.reduce((sum, row) => {
+      const net = invoiceLineNet(row)
+      const share = subtotal > 0 ? discount * net / subtotal : 0
+      return sum + Math.round(Math.max(net - share, 0) * Number(row.taxRate || 0)) / 100
+    }, 0)
     return { subtotal, discount, vat, total: taxable + vat }
   }, [rows, effectiveType, effectiveValue, order])
 
@@ -213,6 +223,7 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
     if (filled.length === 0) return 'Enter a quantity on at least one line.'
     const over = filled.find((row) => Number(row.qty) > row.left)
     if (over) return `Only ${over.left} of ${over.description} is left to invoice.`
+    if (rows.some((row) => Number(row.qty || 0) > 0 && !row.taxCode)) return 'An order line has no tax code. Edit the order and choose one on every line.'
     if (promotion && filled.some((row) => Number(row.discountValue || 0) > 0)) return 'A promotion applies to the whole invoice. Remove the discounts on individual lines.'
     if (promotion && promotion.min_invoice_amount != null && totals.subtotal < Number(promotion.min_invoice_amount)) return `The promotion ${promotion.name} needs an invoice of at least ${money(promotion.min_invoice_amount)}.`
     if (!promotion && (Number(discountValue || 0) < 0 || (discountType === 'percentage' && Number(discountValue || 0) > 100))) return 'Check the discount.'
@@ -247,8 +258,14 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
       toast.error(message)
       return
     }
-    toast.success(issue ? `${data.invoice_number} issued.` : `Draft ${data.invoice_number} saved.`)
     ;(data.warnings || []).forEach((warning) => toast.warning(warning, { duration: 10000 }))
+    if (data.needs_approval) {
+      // Over the branch limit: saved as a draft, but it cannot be issued until the discount is approved.
+      toast.warning(`Draft ${data.invoice_number} saved. The discount is above the branch limit, so it needs approval before it can be issued.`, { duration: 10000 })
+      setApprovalFor(data.invoice_id)
+      return
+    }
+    toast.success(issue ? `${data.invoice_number} issued.` : `Draft ${data.invoice_number} saved.`)
     router.push(`${salesBase}/invoices/sales-invoices/${data.invoice_id}`)
   }
 
@@ -327,7 +344,7 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
               </div>
               {promotion && <p className="text-[11px] text-muted-foreground">The promotion discounts the whole invoice, so line discounts and a manual discount are switched off.</p>}
               <p className="text-muted-foreground">
-                {order.apply_vat ? `VAT ${Number(order.vat_rate).toFixed(1)}% applies (set on the order), worked out after the discounts.` : 'No VAT (set on the order).'}
+                Tax follows each line&apos;s tax code from the order, worked out after the discounts.
               </p>
             </div>
             <div className="w-full max-w-xs space-y-1 rounded-sm border border-border p-3">
@@ -348,6 +365,12 @@ export default function SalesInvoiceForm({ invoiceId = null }) {
           {saving ? 'Saving...' : 'Issue invoice'}
         </Button>
       </div>
+      <DiscountApprovalDialog
+        open={Boolean(approvalFor)}
+        onOpenChange={(isOpen) => { if (!isOpen) { const id = approvalFor; setApprovalFor(null); router.push(`${salesBase}/invoices/sales-invoices/${id}`) } }}
+        docType="invoice"
+        docId={approvalFor}
+      />
     </div>
   )
 }

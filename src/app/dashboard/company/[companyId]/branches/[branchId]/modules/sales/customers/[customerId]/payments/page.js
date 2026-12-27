@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatDate, toDateInput, useMoney } from '@/components/modules/sales/quotation-shared'
 import { PAYMENT_METHODS, methodLabel } from '@/components/modules/sales/invoice-shared'
+import { PaidIntoField, usePaymentAccounts } from '@/components/modules/sales/payment-account-shared'
 
 // Customer > Payments. The whole page lives here (nothing else uses it).
 // Receive a payment: it is put on the customer's unpaid invoices, oldest due date first (or the split you choose),
@@ -25,6 +26,7 @@ export default function Page() {
   const money = useMoney()
   const salesBase = `/dashboard/company/${companyId}/branches/${branchId}/modules/sales`
 
+  const accounts = usePaymentAccounts(branchId)
   const [customer, setCustomer] = useState(null)
   const [position, setPosition] = useState({ owed: 0, overdue: 0, advance: 0 })
   const [invoices, setInvoices] = useState([])
@@ -34,12 +36,12 @@ export default function Page() {
   const [working, setWorking] = useState(false)
 
   const [receiveOpen, setReceiveOpen] = useState(false)
-  const [form, setForm] = useState({ amount: '', method: 'bank_transfer', reference: '', paidOn: '', note: '' })
+  const [form, setForm] = useState({ amount: '', method: 'bank_transfer', reference: '', paidOn: '', note: '', account: '' })
   const [manual, setManual] = useState(false)
   const [split, setSplit] = useState({}) // invoice id -> amount (manual split)
   const [refundOf, setRefundOf] = useState(null)
   const [refundMethod, setRefundMethod] = useState('bank_transfer') // branch default (Sales settings > Returns)
-  const [refund, setRefund] = useState({ amount: '', method: 'bank_transfer', reference: '', paidOn: '', note: '' })
+  const [refund, setRefund] = useState({ amount: '', method: 'bank_transfer', reference: '', paidOn: '', note: '', account: '' })
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -114,7 +116,7 @@ export default function Page() {
   const manualTotal = useMemo(() => r2(Object.values(split).reduce((sum, value) => sum + (Number(value) || 0), 0)), [split])
 
   function openReceive() {
-    setForm({ amount: '', method: 'bank_transfer', reference: '', paidOn: toDateInput(new Date()), note: '' })
+    setForm({ amount: '', method: 'bank_transfer', reference: '', paidOn: toDateInput(new Date()), note: '', account: '' })
     setManual(false)
     setSplit({})
     setReceiveOpen(true)
@@ -151,6 +153,7 @@ export default function Page() {
       p_paid_at: form.paidOn ? new Date(form.paidOn).toISOString() : null,
       p_note: form.note || null,
       p_allocations: allocations,
+      p_account: form.account || null,
     })
     setWorking(false)
     if (error || !data?.success) {
@@ -169,7 +172,7 @@ export default function Page() {
 
   function openRefund(advance) {
     setRefundOf(advance)
-    setRefund({ amount: String(Number(advance.remaining_amount)), method: refundMethod, reference: '', paidOn: toDateInput(new Date()), note: '' })
+    setRefund({ amount: String(Number(advance.remaining_amount)), method: refundMethod, reference: '', paidOn: toDateInput(new Date()), note: '', account: '' })
   }
 
   async function handleRefund() {
@@ -190,6 +193,7 @@ export default function Page() {
       p_reference: refund.reference || null,
       p_refunded_at: refund.paidOn ? new Date(refund.paidOn).toISOString() : null,
       p_note: refund.note || null,
+      p_account: refund.account || null,
     })
     setWorking(false)
     if (error || !data?.success) {
@@ -298,6 +302,7 @@ export default function Page() {
                   <SelectContent>{PAYMENT_METHODS.map((entry) => <SelectItem key={entry.value} value={entry.value} className="text-xs">{entry.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
+              <PaidIntoField accounts={accounts} value={form.account} onChange={(value) => setForm({ ...form, account: value })} />
               <label className="block text-[10px] text-muted-foreground">Reference
                 <Input value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} className="mt-0.5 h-8 text-xs" />
               </label>
@@ -360,6 +365,7 @@ export default function Page() {
                 <SelectContent>{PAYMENT_METHODS.map((entry) => <SelectItem key={entry.value} value={entry.value} className="text-xs">{entry.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
+            <PaidIntoField accounts={accounts} value={refund.account} onChange={(value) => setRefund({ ...refund, account: value })} />
             <label className="block text-[10px] text-muted-foreground">Reference
               <Input value={refund.reference} onChange={(event) => setRefund({ ...refund, reference: event.target.value })} className="mt-0.5 h-8 text-xs" />
             </label>

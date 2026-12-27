@@ -1,12 +1,19 @@
-import SectionShell from '@/components/modules/accounting/section-shell'
-import { accountingRoots } from '@/components/modules/accounting/paths'
+import TabNav from '@/components/modules/sales/TabNav'
 
-export default async function AssetsLayout({ children, params }) {
+const TABS = [
+  { label: 'Asset register', value: 'register' },
+  { label: 'Asset suppliers', value: 'suppliers' },
+  { label: 'Depreciation', value: 'depreciation' },
+]
+
+export default async function Layout({ children, params }) {
   const { companyId, branchId } = await params
-  const roots = accountingRoots({ companyId, branchId })
+  const basePath = `/dashboard/company/${companyId}/branches/${branchId}/modules/accounting/assets`
+
   return (
-    <SectionShell scope="branch" section="assets" basePath={`${roots.branch}/assets`}>
-      {children}
-    </SectionShell>
+    <>
+      <TabNav tabs={TABS} basePath={basePath} />
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
+    </>
   )
 }

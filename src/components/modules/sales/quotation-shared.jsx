@@ -5,6 +5,7 @@ import { useContext, useEffect, useState } from 'react'
 import supabase from '@/config/supabaseClient'
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { formatCurrency } from '@/components/modules/procurement/dummy-data'
+import { useBranchCurrencySymbol } from '@/components/modules/sales/branch-currency'
 
 // Small pieces shared by the quotation pages, the customer pages and (later) sales orders,
 // so money, dates, totals and status labels are done one way everywhere.
@@ -13,7 +14,9 @@ export const FALLBACK_VAT_RATE = 7.5
 
 export function useMoney() {
   const { currentBranch } = useContext(BranchContext) || {}
-  return (amount) => formatCurrency(Number(amount || 0), currentBranch?.base_currency || '')
+  const currencyCode = currentBranch?.base_currency || ''
+  const currencySymbol = useBranchCurrencySymbol(currencyCode)
+  return (amount) => formatCurrency(Number(amount || 0), currencyCode, currencySymbol)
 }
 
 export function formatDate(value) {
@@ -77,6 +80,7 @@ export function emptyQuotationLine() {
     pricingContextId: '',
     discountType: 'amount',
     discountValue: 0,
+    taxCodeId: '',
   }
 }
 
@@ -126,6 +130,7 @@ export function itemsToRpcLines(items) {
       discount_type: item.discountType || 'amount',
       discount_value: Number(item.discountValue || 0),
       pricing_context: item.pricingContextId || null,
+      tax_code: item.taxCodeId || null,
       description_snapshot: item.productTitle || '',
       variant_label_snapshot: item.variantLabel || '',
       sku_snapshot: item.sku || '',
@@ -144,6 +149,7 @@ export function rowsToItems(rows) {
     pricingContextId: row.pricing_context || '',
     discountType: row.discount_type || 'amount',
     discountValue: Number(row.discount_value || 0),
+    taxCodeId: row.tax_code || '',
   }))
 }
 

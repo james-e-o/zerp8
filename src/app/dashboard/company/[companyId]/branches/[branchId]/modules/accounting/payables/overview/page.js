@@ -1,5 +1,5 @@
-import PlannedPage from '@/components/modules/accounting/planned-page'
+import { PartyOverview } from '@/components/modules/accounting/party-balances'
 
 export default function Page() {
-  return <PlannedPage scope="branch" section="payables" tab="overview" />
+  return <PartyOverview partyType="supplier" />
 }

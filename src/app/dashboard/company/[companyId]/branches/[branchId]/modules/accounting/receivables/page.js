@@ -1,7 +1,5 @@
-import { redirect } from 'next/navigation'
-import { accountingRoots } from '@/components/modules/accounting/paths'
+import { BalancesOverview } from '@/components/modules/accounting/ledger-balances'
 
-export default async function Page({ params }) {
-  const { companyId, branchId } = await params
-  redirect(`${accountingRoots({ companyId, branchId }).branch}/receivables/overview`)
+export default function Page() {
+  return <BalancesOverview kind="customer" />
 }

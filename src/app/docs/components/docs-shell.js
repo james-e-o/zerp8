@@ -136,7 +136,11 @@ function DocsSidebar({ pathname }) {
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded px-2.5 py-2 text-xs font-semibold text-[#343648] hover:bg-[#f7f7f4] [&::-webkit-details-marker]:hidden">
                 <Icon size={14} className="shrink-0 text-[#5148e5]" />
                 <span className="min-w-0 flex-1 truncate">{module.title}</span>
-                {module.status === "planned" && <span className="text-[9px] font-medium text-[#898c99]">PLANNED</span>}
+                {module.status && module.status !== "live" && (
+                  <span className={`text-[9px] font-medium ${module.status === "planned" ? "text-[#898c99]" : "text-[#5148e5]"}`}>
+                    {module.status.toUpperCase()}
+                  </span>
+                )}
                 <span aria-hidden="true" className="text-[10px] text-[#898c99] transition-transform group-open:rotate-90">›</span>
               </summary>
               <div className="ml-3 border-l border-[#e7e6e7] pl-2">

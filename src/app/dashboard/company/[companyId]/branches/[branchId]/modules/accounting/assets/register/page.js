@@ -1,5 +1,5 @@
-import PlannedPage from '@/components/modules/accounting/planned-page'
+import { AssetRegister } from '@/components/modules/accounting/asset-screens'
 
 export default function Page() {
-  return <PlannedPage scope="branch" section="assets" tab="register" />
+  return <AssetRegister />
 }

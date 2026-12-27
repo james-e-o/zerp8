@@ -10,13 +10,13 @@ import { CompanyInfoContext } from "../../companyInfoProvider"
 import { BranchContext } from "./branchContext"
 import { BranchAssistantOverlay, BranchAssistantProvider, useBranchAssistant } from "@/components/ai/branch-assistant-context"
 
-export default function BranchLayoutClient({ children, currentBranch, modules, company }) {
+export default function BranchLayoutClient({ children, currentBranch, modules, moduleAccess, company }) {
   const parentContext = useContext(CompanyInfoContext)
   const companyInfo = company || parentContext?.info
 
   return (
     <BranchAssistantProvider branchName={currentBranch?.name}>
-      <BranchContext.Provider value={{ currentBranch, modules }}>
+      <BranchContext.Provider value={{ currentBranch, modules, moduleAccess: moduleAccess || {} }}>
         <CompanyInfoContext.Provider value={parentContext}>
           {children}
         </CompanyInfoContext.Provider>

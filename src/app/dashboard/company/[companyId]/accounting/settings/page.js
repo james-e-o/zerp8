@@ -1,7 +1,178 @@
-import { redirect } from 'next/navigation'
-import { accountingRoots } from '@/components/modules/accounting/paths'
+'use client'
 
-export default async function Page({ params }) {
-  const { companyId } = await params
-  redirect(`${accountingRoots({ companyId }).company}/settings/general`)
+import Link from 'next/link'
+import { useCallback, useEffect, useState } from 'react'
+import { useParams } from 'next/navigation'
+import { toast } from 'sonner'
+
+import supabase from '@/config/supabaseClient'
+import ApprovalQueue from '@/components/modules/accounting/approval-queue'
+import { Card, Empty, Field, PageBody, btnCls, btnGhostCls, inputCls } from '@/components/modules/accounting/ui'
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+export default function CompanyAccountingSettingsPage() {
+  const { companyId } = useParams()
+  const [year, setYear] = useState(null)
+  const [month, setMonth] = useState(1)
+  const [rules, setRules] = useState({ close: true, correction: true })
+  const [budgetRule, setBudgetRule] = useState(true)
+  const [budgetSaved, setBudgetSaved] = useState(true)
+  const [branches, setBranches] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [dates, setDates] = useState({})
+  const [tick, setTick] = useState(0)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    const [y, b, bg] = await Promise.all([
+      supabase.rpc('acct_company_year', { p_company: companyId }),
+      supabase.rpc('acct_go_live_status', { p_company: companyId }),
+      supabase.rpc('acct_budget_settings', { p_company: companyId }),
+    ])
+    if (!bg.error && typeof bg.data === 'boolean') { setBudgetRule(bg.data); setBudgetSaved(bg.data) }
+    if (y.error) toast.error(y.error.message || 'Could not load the accounting year')
+    else {
+      const row = Array.isArray(y.data) ? y.data[0] : y.data
+      setYear(row || null)
+      if (row) { setMonth(row.start_month); setRules({ close: row.close_approval, correction: row.correction_approval }) }
+    }
+    if (b.error) { toast.error(b.error.message || 'Could not load the branches'); setBranches([]) } else setBranches(b.data || [])
+    setTick((t) => t + 1)
+    setLoading(false)
+  }, [companyId])
+  useEffect(() => { load() }, [load])
+
+  async function request(action, branchId, payload, okText) {
+    setBusy(true)
+    const { data, error } = await supabase.rpc('acct_request_change', { p_company: companyId, p_branch: branchId, p_action: action, p_payload: payload, p_note: null })
+    setBusy(false)
+    if (error) return toast.error(error.message || 'Could not make the change')
+    const row = Array.isArray(data) ? data[0] : data
+    toast.success(row?.outcome === 'pending' ? 'Request sent for approval' : okText)
+    load()
+  }
+
+  async function goLive(branchId) {
+    const date = dates[branchId]
+    if (!date) return toast.error('Choose the go-live date')
+    if (!window.confirm(`Switch accounting on for this branch from ${date}?`)) return
+    setBusy(true)
+    const { error } = await supabase.rpc('acct_go_live', { p_branch: branchId, p_go_live: date, p_grace_days: 2 })
+    setBusy(false)
+    if (error) return toast.error(error.message || 'Could not switch accounting on')
+    toast.success('Accounting is on for this branch. Enter its opening balances next')
+    load()
+  }
+
+  if (loading) return <PageBody><Empty>Loading…</Empty></PageBody>
+
+  return (
+    <PageBody className="space-y-3 font-sans">
+      <ApprovalQueue mode="branch" refreshKey={tick} onChanged={load} />
+      <ApprovalQueue mode="company" refreshKey={tick} onChanged={load} />
+
+      <Card className="space-y-3 p-4">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">Accounting year</h2>
+          <p className="mt-0.5 text-xs text-gray-500">Current year: {year?.current_year_name}. One year for the whole company, 12 months from the 1st of the month you choose. Periods are calendar months.</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Year starts on the 1st of">
+            <select className={`${inputCls} w-44`} value={month} disabled={year?.year_closed} onChange={(e) => setMonth(Number(e.target.value))}>
+              {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+            </select>
+          </Field>
+          <button className={btnCls} disabled={busy || year?.year_closed || month === year?.start_month} onClick={() => request('change_year_start', null, { month }, 'Year start changed')}>Save</button>
+        </div>
+        <p className="text-[11px] text-gray-400">
+          {year?.year_closed ? 'The first accounting year is closed, so the year start can no longer be changed.'
+            : year?.live_branches > 0 ? 'A branch is already live, so a change needs approval unless you can manage periods. It can be changed until the first accounting year is closed. Branches cannot set their own year.'
+              : 'No branch is live yet, so this takes effect at once. After the first branch goes live a change needs approval, and it is locked once the first year is closed.'}
+        </p>
+      </Card>
+
+      <Card className="space-y-3 p-4">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">Approval rules</h2>
+          <p className="mt-0.5 text-xs text-gray-500">Applies to the whole company. Changing these rules itself needs approval from company accounting approvers (or the owner).</p>
+        </div>
+        <label className="flex items-center gap-2 text-xs text-gray-700">
+          <input type="checkbox" checked={rules.close} onChange={(e) => setRules({ ...rules, close: e.target.checked })} /> Closing or changing a period, and closing a year, needs approval
+        </label>
+        <label className="flex items-center gap-2 text-xs text-gray-700">
+          <input type="checkbox" checked={rules.correction} onChange={(e) => setRules({ ...rules, correction: e.target.checked })} /> Corrections in soft-closed periods need approval
+        </label>
+        <div>
+          <button className={btnCls} disabled={busy || (rules.close === year?.close_approval && rules.correction === year?.correction_approval)}
+            onClick={() => request('change_approval_rules', null, { close: rules.close, correction: rules.correction }, 'Approval rules changed')}>Save rules</button>
+        </div>
+        <p className="text-[11px] text-gray-400">Both are on by default. People who can manage periods (admin finance by default) and the owner never need approval for period changes, and every change is recorded with who made and who approved it.</p>
+      </Card>
+
+      <Card className="space-y-3 p-4">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">Budget approval</h2>
+          <p className="mt-0.5 text-xs text-gray-500">Applies to every branch budget in the company.</p>
+        </div>
+        <label className="flex items-center gap-2 text-xs text-gray-700">
+          <input type="checkbox" checked={budgetRule} onChange={(e) => setBudgetRule(e.target.checked)} /> A budget needs approval before it becomes active
+        </label>
+        <div>
+          <button className={btnCls} disabled={busy || budgetRule === budgetSaved} onClick={() => request('change_budget_approval', null, { required: budgetRule }, 'Budget approval rule changed')}>Save</button>
+        </div>
+        <p className="text-[11px] text-gray-400">On by default. The person who prepares a budget cannot approve it, unless they can manage budgets or are the owner. Changing this rule needs approval from company accounting approvers, unless you are the owner.</p>
+      </Card>
+
+      <Card>
+        <p className="border-b border-gray-100 px-3 py-2 text-xs font-semibold text-slate-900">Branches and go-live</p>
+        {branches.length === 0 ? <Empty>No branches.</Empty> : (
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-gray-100 text-left text-[11px] uppercase tracking-wide text-gray-400">
+                <th className="px-3 py-2">Branch</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Opening balances</th><th className="px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {branches.map((b) => (
+                <tr key={b.branch_id} className="border-b border-gray-50 align-top">
+                  <td className="px-3 py-2">{b.branch_name}<span className="ml-1 text-gray-400">{b.currency}</span></td>
+                  <td className="px-3 py-2">
+                    {b.is_live ? (
+                      <>
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Live from {b.go_live_date}</span>
+                        {!b.covered_to && <p className="mt-1 text-[11px] text-amber-600">No subscription coverage yet, so documents are not reaching the ledger.</p>}
+                        {b.has_postings && <p className="mt-1 text-[11px] text-gray-400">Entries have been posted, so the go-live date is fixed.</p>}
+                      </>
+                    ) : <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600">Not live</span>}
+                  </td>
+                  <td className="px-3 py-2 text-gray-500">
+                    {!b.is_live ? '' : b.opening_posted ? `Posted (${b.opening_date})` : 'Not entered. You can leave them empty.'}
+                    {b.is_live && <Link className="ml-2 text-core hover:underline" href={`/dashboard/company/${companyId}/branches/${b.branch_id}/modules/accounting/general/opening-balances`}>Open</Link>}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    {!b.is_live ? (
+                      <span className="flex justify-end gap-2">
+                        <input type="date" className={inputCls} value={dates[b.branch_id] || ''} onChange={(e) => setDates({ ...dates, [b.branch_id]: e.target.value })} />
+                        <button className={btnCls} disabled={busy} onClick={() => goLive(b.branch_id)}>Go live</button>
+                      </span>
+                    ) : !b.has_postings && !b.pending_request ? (
+                      <span className="flex justify-end gap-2">
+                        <input type="date" className={inputCls} value={dates[b.branch_id] || ''} onChange={(e) => setDates({ ...dates, [b.branch_id]: e.target.value })} />
+                        <button className={btnGhostCls} disabled={busy || !dates[b.branch_id]} onClick={() => request('change_go_live', b.branch_id, { go_live: dates[b.branch_id] }, 'Go-live date changed')}>Change go-live date</button>
+                      </span>
+                    ) : b.pending_request ? <span className="text-[11px] text-gray-400">Change waiting for approval</span> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+      <p className="text-[11px] text-gray-400">
+        Each branch goes live on its own date and has its own opening balances, which may be left empty. The go-live date can be changed until the first accounting entry is posted (reverse the opening balances first). After that it is fixed.
+      </p>
+    </PageBody>
+  )
 }

@@ -1,5 +1,5 @@
-import PlannedPage from '@/components/modules/accounting/planned-page'
+import { IncomeExpenses } from '@/components/modules/accounting/ie-screens'
 
 export default function Page() {
-  return <PlannedPage scope="branch" section="income-expenses" tab="income" />
+  return <IncomeExpenses kind="income" />
 }

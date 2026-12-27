@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import ProformaLineItemsTable, { proformaLineNet } from '@/components/modules/sales/proforma-line-items-table'
 import { toDateInput, useMoney, useSalesSettings } from '@/components/modules/sales/quotation-shared'
 import { describeDiscount, promotionState } from '@/components/modules/sales/promotion-shared'
+import { DiscountApprovalDialog } from '@/components/modules/sales/discount-approval'
 
 // Used by proforma-invoices/new/page.js and proforma-invoices/[proformaId]/edit/page.js (two pages, so it stays a component).
 //
@@ -43,6 +44,7 @@ export default function ProformaForm({ proformaId = null }) {
   const [discountType, setDiscountType] = useState('amount')
   const [discountValue, setDiscountValue] = useState('0')
   const [promotionId, setPromotionId] = useState('')
+  const [approvalFor, setApprovalFor] = useState(null)
   const [promotions, setPromotions] = useState([])
   const [notes, setNotes] = useState('')
   const [saved, setSaved] = useState(null) // what an edited pro forma already holds
@@ -140,10 +142,10 @@ export default function ProformaForm({ proformaId = null }) {
     async function loadOrder() {
       const { data, error } = await supabase
         .from('sales_orders')
-        .select(`id, order_number, status, apply_vat, vat_rate,
+        .select(`id, order_number, status,
                  customer:customers!sales_orders_customer_fkey ( name ),
                  lines:sales_order_line_items ( id, description_snapshot, variant_label_snapshot, sku_snapshot, quantity_ordered,
-                                                quantity_invoiced, quantity_cancelled, unit_price_snapshot, position )`)
+                                                quantity_delivered, quantity_invoiced, quantity_cancelled, unit_price_snapshot, position, tax_rate, tax:tax_codes ( code ) )`)
         .eq('id', orderId)
         .eq('branch', branchId)
         .maybeSingle()
@@ -158,7 +160,11 @@ export default function ProformaForm({ proformaId = null }) {
           return {
             id: line.id,
             description: line.description_snapshot || 'Item',
-            detail: [line.variant_label_snapshot, line.sku_snapshot].filter(Boolean).join(' · '),
+            detail: line.variant_label_snapshot || '',
+            sku: line.sku_snapshot || '',
+            taxCode: line.tax?.code || '',
+            taxRate: Number(line.tax_rate || 0),
+            delivered: Number(line.quantity_delivered || 0),
             ordered: Number(line.quantity_ordered),
             billed: Number(line.quantity_invoiced),
             left,
@@ -204,7 +210,12 @@ export default function ProformaForm({ proformaId = null }) {
     const value = Math.max(0, effectiveValue)
     const discount = effectiveType === 'percentage' ? Math.round(subtotal * Math.min(100, value)) / 100 : Math.min(subtotal, value)
     const taxable = Math.max(subtotal - discount, 0)
-    const vat = order?.apply_vat ? Math.round(taxable * Number(order.vat_rate || 0)) / 100 : 0
+    // Tax per line: each line's own rate, after its share of the whole-document discount (as the database does).
+    const vat = rows.reduce((sum, row) => {
+      const net = proformaLineNet(row)
+      const share = subtotal > 0 ? discount * net / subtotal : 0
+      return sum + Math.round(Math.max(net - share, 0) * Number(row.taxRate || 0)) / 100
+    }, 0)
     return { subtotal, discount, vat, total: taxable + vat }
   }, [rows, effectiveType, effectiveValue, order])
 
@@ -214,6 +225,7 @@ export default function ProformaForm({ proformaId = null }) {
     if (filled.length === 0) return 'Enter a quantity on at least one line.'
     const over = filled.find((row) => Number(row.qty) > row.left)
     if (over) return `Only ${over.left} of ${over.description} is left to bill.`
+    if (rows.some((row) => Number(row.qty || 0) > 0 && !row.taxCode)) return 'An order line has no tax code. Edit the order and choose one on every line.'
     if (promotion && filled.some((row) => Number(row.discountValue || 0) > 0)) return 'A promotion applies to the whole pro forma. Remove the discounts on individual lines.'
     if (promotion && promotion.min_invoice_amount != null && totals.subtotal < Number(promotion.min_invoice_amount)) return `The promotion ${promotion.name} needs a pro forma of at least ${money(promotion.min_invoice_amount)}.`
     if (!promotion && (Number(discountValue || 0) < 0 || (discountType === 'percentage' && Number(discountValue || 0) > 100))) return 'Check the discount.'
@@ -235,8 +247,13 @@ export default function ProformaForm({ proformaId = null }) {
     })
     setSaving(false)
     if (error || !data?.success) return fail(error?.message || data?.error || 'Could not save the pro forma.', error || data)
-    toast.success(editing ? `Pro forma ${data.proforma_number} updated.` : `Pro forma ${data.proforma_number} saved.`)
     ;(data.warnings || []).forEach((warning) => toast.warning(warning, { duration: 10000 }))
+    if (data.needs_approval) {
+      toast.warning(`Pro forma ${data.proforma_number} saved. The discount is above the branch limit, so it needs approval before it can be converted to an invoice.`, { duration: 10000 })
+      setApprovalFor(data.proforma_id)
+      return
+    }
+    toast.success(editing ? `Pro forma ${data.proforma_number} updated.` : `Pro forma ${data.proforma_number} saved.`)
     router.push(`${base}/${data.proforma_id}`)
   }
 
@@ -317,7 +334,7 @@ export default function ProformaForm({ proformaId = null }) {
             {promotion && <p className="text-[11px] text-muted-foreground">The promotion discounts the whole pro forma, so line discounts and a manual discount are switched off.</p>}
             {order && (
               <p className="text-[11px] text-gray-600">
-                {order.apply_vat ? `VAT ${Number(order.vat_rate).toFixed(1)}% applies (set on the order).` : 'No VAT (set on the order).'}
+                Tax follows each line&apos;s tax code from the order.
               </p>
             )}
             <label className="block text-[11px] font-medium text-gray-700">
@@ -328,7 +345,7 @@ export default function ProformaForm({ proformaId = null }) {
           <div className="w-full max-w-xs shrink-0 space-y-1 sm:ml-auto">
             <Row label="Subtotal (after line discounts)" value={money(totals.subtotal)} />
             <Row label="Discount on the whole pro forma" value={`-${money(totals.discount)}`} />
-            {order?.apply_vat && <Row label={`VAT (${Number(order.vat_rate).toFixed(1)}%)`} value={`+${money(totals.vat)}`} />}
+            <Row label="Tax (per line)" value={`+${money(totals.vat)}`} />
             <div className="my-1 border-t border-dashed border-gray-300" />
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-gray-800">Total</span>
@@ -338,6 +355,12 @@ export default function ProformaForm({ proformaId = null }) {
           </div>
         </div>
       </form>
+      <DiscountApprovalDialog
+        open={Boolean(approvalFor)}
+        onOpenChange={(isOpen) => { if (!isOpen) { const id = approvalFor; setApprovalFor(null); router.push(`${base}/${id}`) } }}
+        docType="proforma"
+        docId={approvalFor}
+      />
     </div>
   )
 }
