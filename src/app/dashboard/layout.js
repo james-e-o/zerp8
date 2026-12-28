@@ -3,6 +3,18 @@ import { redirect } from 'next/navigation'
 import PageLayoutProvider from './pageLayoutProvider'
 import { createSupabaseServerClient } from '@/config/supabaseServer'
 
+// The invitation setup page decides "already signed up" with the check_profile_completed RPC (username and handle both
+// filled in), while this layout used the users.profile_completed column. When the two disagreed the person bounced
+// between login, dashboard and setup. Both places now use the same check.
+async function profileIsComplete(supabase, user) {
+  const { data, error } = await supabase.rpc('check_profile_completed', { p_user_id: user.id })
+  if (error) {
+    console.error('PageLayout: check_profile_completed failed', error)
+    return null
+  }
+  return data === true
+}
+
 const PageLayout = async ({ children }) => {
   const supabase = await createSupabaseServerClient()
 
@@ -23,13 +35,21 @@ const PageLayout = async ({ children }) => {
 
   if (profileError) console.error('PageLayout: profile fetch failed', profileError)
 
-  // An invited person who has not finished setting up goes back to the setup page
+  // An invited person who has not finished setting up goes back to the setup page,
+  // but only if the setup page itself agrees the profile is not complete. If the column is stale
+  // (false while the check says complete) the person is let in and the column is corrected.
   const metadata = user.user_metadata ?? {}
   if (row && row.profile_completed === false && metadata.company_id) {
-    redirect(`/invitations/setup?email=${encodeURIComponent(user.email ?? '')}`)
+    const complete = await profileIsComplete(supabase, user)
+    if (complete === true) {
+      const { error: healError } = await supabase.from('users').update({ profile_completed: true }).eq('id', user.id)
+      if (healError) console.error('PageLayout: could not correct profile_completed', healError)
+    } else {
+      redirect(`/invitations/setup?email=${encodeURIComponent(user.email ?? '')}`)
+    }
   }
 
-  // CHANGED: the username is no longer in the URL, so the "does the route match the handle"
+  // The username is no longer in the URL, so the "does the route match the handle"
   // redirect is gone. A missing row no longer sends the person to the login page either:
   // the login page forwards signed-in users straight back here, which would loop forever.
   const profile = row ?? { id: user.id, email: user.email ?? '', username: null }

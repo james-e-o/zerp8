@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { BranchContext } from "@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext";
 import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider";
+import ChatHeaderActions from "@/components/chat/chat-header-actions";
 
 export default function BranchHeader({ children }) {
   const pathname = usePathname();
@@ -169,6 +170,7 @@ export default function BranchHeader({ children }) {
 
       <div className="flex items-center gap-2">
         {children}
+        <ChatHeaderActions companyId={companyId} />
       </div>
     </header>
   );

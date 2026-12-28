@@ -1,17 +1,17 @@
-
 import { SidebarFooter } from "@/components/ui/sidebar";
 import { BranchSidebarFooterUser } from "./branch-sidebar-footer-user";
 import { Settings, Users, Sparkles } from "lucide-react";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { NoCollapsibleButton,CollapsibleButton } from "./branch-sidebar";
-import SidebarThemeToggle from "../sidebar-theme-toggle";
+import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { NoCollapsibleButton } from "./branch-sidebar";
+import { AccessGate } from "@/components/access-gate";
+import PoweredBy from "../powered-by";
 
 export default function BranchSidebarFooter({ params, profile, branch, onAssistantClick }) {
   const { companyId, branchId } = params
   return (
     <SidebarFooter className={'bg-armylight  pb-8 flex-col flex gap-6'} >
       <div className="flex-col flex gap-1">
-        
+
         <SidebarMenuItem className="w-fit mb-4">
           <SidebarMenuButton
             type="button"
@@ -23,14 +23,16 @@ export default function BranchSidebarFooter({ params, profile, branch, onAssista
             <span className="ml-1 whitespace-nowrap font-Poppins text-sm font-medium">Zerp8 AI</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
-       
+
         <NoCollapsibleButton className={``} url={`/dashboard/company/${companyId}/branches/${branchId}/staff`} title={'Staff'} icon={Users} active={false} name={'Staff'} badge={'branch'}/>
-        <NoCollapsibleButton className={``} url={`/dashboard/company/${companyId}/branches/${branchId}/settings`} title={'Settings'} icon={Settings} active={false} name={'Settings'} badge={'branch'}/>
+
+        {/* Same permission the route guard uses for branch settings (lib/route-access.js) */}
+        <AccessGate resource="branch_info" verb="view">
+          <NoCollapsibleButton className={``} url={`/dashboard/company/${companyId}/branches/${branchId}/settings`} title={'Settings'} icon={Settings} active={false} name={'Settings'} badge={'branch'}/>
+        </AccessGate>
       </div>
-      <SidebarThemeToggle />
       <BranchSidebarFooterUser user={profile} companyId={companyId} branch={branch} />
+      <PoweredBy />
     </SidebarFooter>
   )
 }
-
-

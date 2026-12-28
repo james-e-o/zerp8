@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useParams } from "next/navigation";
 import { useContext } from "react";
 import {
   Breadcrumb,
@@ -13,18 +13,27 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider";
+import ChatHeaderActions from "@/components/chat/chat-header-actions";
 
 export default function CompanyHeader({ children }) {
   const pathname = usePathname();
-  const { info } = useContext(CompanyInfoContext); // NEW: pull slug from context, not the URL
+  const params = useParams();
+  const { info } = useContext(CompanyInfoContext); // pull slug from context, not the URL
 
   const segments = pathname.split("/").filter(Boolean);
-  const userId = segments[1];
-  const companyId = segments[3]; // still the raw id — stays in every href
-  const companyLabel = info?.slug || companyId; // NEW: what actually renders
-  const companySegments = segments.slice(4);
+  // Now: /dashboard/company/<companyId>/...
+  //
+  // FIXED: companyId was read from segments[3] and the root was detected with segments.length === 4.
+  // Both assumed the username was still in the URL (/users/<u>/company/<id>/...). Without it
+  // segments[3] is undefined, so every breadcrumb linked to /dashboard/company/undefined/... and the
+  // company root was never recognised. The id now comes from the route params and the sub-segments
+  // are found relative to the "company" segment, as in BranchHeader and ModuleHeader.
+  const companyId = params?.companyId; // still the raw id — stays in every href
+  const companyLabel = info?.slug || companyId; // what actually renders
+  const companyIndex = segments.indexOf("company");
+  const companySegments = companyIndex >= 0 ? segments.slice(companyIndex + 2) : [];
 
-  const isAtCompanyRoot = segments.length === 4;
+  const isAtCompanyRoot = companySegments.length === 0;
 
   return (
     <header className="flex h-12 w-full overflow-x-hidden justify-between items-center gap-2 border-b px-4">
@@ -87,7 +96,10 @@ export default function CompanyHeader({ children }) {
         </Breadcrumb>
       </div>
 
-      <div>{children}</div>
+      <div className="flex items-center gap-2">
+        {children}
+        <ChatHeaderActions companyId={companyId} />
+      </div>
     </header>
   );
 }

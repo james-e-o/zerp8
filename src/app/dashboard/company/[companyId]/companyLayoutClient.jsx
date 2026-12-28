@@ -1,15 +1,18 @@
 "use client"
 
-import { useEffect, useState, useContext } from "react"
+import { Suspense, useEffect, useState, useContext } from "react"
 import { useRouter, useParams, usePathname } from "next/navigation"
 import Link from "next/link"
 import { Spinner } from "@/components/ui/spinner"
 import { AppSidebar } from "@/components/sidebars/company-sidebar/company-sidebar"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import CompanyHeader from "@/components/headers/company-dashboard-header"
+import CompanyHeader from "@/components/headers/company-header"
 import { Button } from "@/components/ui/button"
 import { Bell } from "lucide-react"
 import { CompanyInfoContext } from "./companyInfoProvider"
+import { AccessProvider } from "@/hooks/use-access"
+import RouteGuard from "@/components/route-guard"
+import DeniedToast from "@/components/denied-toast"
 
 export default function CompanyLayoutClient({
   children,
@@ -72,7 +75,12 @@ export default function CompanyLayoutClient({
         subscriptionStatus,
       }}
     >
-      {children}
+      <AccessProvider>
+        <Suspense fallback={null}>
+          <DeniedToast />
+        </Suspense>
+        <RouteGuard>{children}</RouteGuard>
+      </AccessProvider>
     </CompanyInfoContext.Provider>
   )
 }

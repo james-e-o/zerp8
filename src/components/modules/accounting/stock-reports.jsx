@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation'
 import { toast } from 'sonner'
 
 import { Card, Empty, Field, PageBody, inputCls, money, monthStart, today } from './ui'
-import { supabase } from '@/config/supabaseClient'
+import supabase from '@/config/supabaseClient'
 
 const num = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 4 })
 const th = 'px-3 py-2 text-left text-[11px] font-medium text-muted-foreground'

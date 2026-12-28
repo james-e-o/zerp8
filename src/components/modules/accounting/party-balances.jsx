@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { toast } from 'sonner'
 
-import { supabase } from '@/config/supabaseClient'
+import supabase from '@/config/supabaseClient'
 import { Card, Empty, Field, PageBody, inputCls, money, today } from './ui'
 
 const META = {

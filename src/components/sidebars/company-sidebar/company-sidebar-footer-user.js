@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {  DropdownMenu,  DropdownMenuContent,  DropdownMenuGroup,  DropdownMenuItem,  DropdownMenuLabel,  DropdownMenuSeparator,  DropdownMenuTrigger,} from "@/components/ui/dropdown-menu"
@@ -7,15 +8,16 @@ import {  SidebarMenu,  SidebarMenuButton,  SidebarMenuItem,  useSidebar,} from 
 import { LogOut, ChevronsUpDown, Building2, Home } from "lucide-react"
 import  supabase  from "../../../config/supabaseClient"
 import { toast } from "sonner"
-import ThemeMenuItem from "@/components/theme-menu-item"
+import { ThemeSettingsDialog, ThemeSettingsMenuItem } from "@/components/theme-settings-menu-item"
 
 export function CompanySidebarFooterUser({ user, company }) {
+  const [themeSettingsOpen, setThemeSettingsOpen] = useState(false)
   const { isMobile } = useSidebar()
   const router = useRouter()
 
   const companyName = company?.name?.trim() || user?.username?.trim() || "Company"
   const companyInitial = companyName.charAt(0)?.toUpperCase() || "C"
-  const companyLogo = company?.logo_url || user?.avatar
+  const companyLogo = company?.logo || company?.logo_url || user?.avatar
 
   const handleLogout = async () => {
     try {
@@ -93,7 +95,7 @@ export function CompanySidebarFooterUser({ user, company }) {
 
             <DropdownMenuSeparator className={'text-army'}/>
 
-            <ThemeMenuItem />
+            <ThemeSettingsMenuItem onSelect={() => setThemeSettingsOpen(true)} />
 
             <DropdownMenuSeparator className={'text-army'}/>
 
@@ -103,6 +105,7 @@ export function CompanySidebarFooterUser({ user, company }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <ThemeSettingsDialog open={themeSettingsOpen} onOpenChange={setThemeSettingsOpen} />
       </SidebarMenuItem>
     </SidebarMenu>
   )

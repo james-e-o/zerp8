@@ -13,7 +13,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useSidebar } from "@/components/ui/sidebar";
 import BranchSidebarContent from "./branch-sidebar-content";
 import BranchSidebarFooter from "./branch-sidebar-footer";
-import { AppSidebarHeader } from "../app-sidebar/app-sidebar-header";
+import CompanySidebarHeader from "../company-sidebar-header";
 import { BranchContext } from "@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext";
 
 
@@ -25,8 +25,8 @@ export function BranchSidebar({ modules, company, onAssistantClick, ...props }) 
 
   return (
     <Sidebar   className={''} collapsible="icon" {...props}>
-      <AppSidebarHeader/>
-      <BranchSidebarContent modules={modules} company={company} />
+      <CompanySidebarHeader company={company} />
+      <BranchSidebarContent modules={modules} />
       <BranchSidebarFooter
         params={params}
         profile={data.profile}

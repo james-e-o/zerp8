@@ -14,7 +14,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import CompanySidebarContent from "./company-sidebar-content";
 import CompanySidebarFooter from "./company-sidebar-footer";
-import { AppSidebarHeader } from "../app-sidebar/app-sidebar-header";
+import CompanySidebarHeader from "../company-sidebar-header";
 
 
 export function AppSidebar({modules, branches, company, accessLevel, accessLevelScope, branchId, suspended, ...props }) {
@@ -24,10 +24,9 @@ export function AppSidebar({modules, branches, company, accessLevel, accessLevel
 
   return (
     <Sidebar  className={''} collapsible="icon" {...props}>
-      <AppSidebarHeader/>
+      <CompanySidebarHeader company={company} />
       <CompanySidebarContent 
         modules={modules} 
-        company={company} 
         branches={branches}
         accessLevel={accessLevel}
         accessLevelScope={accessLevelScope}

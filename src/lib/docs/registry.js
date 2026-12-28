@@ -38,7 +38,7 @@ export const docsModules = [
   {
     slug: "accounting",
     title: "Accounting",
-    summary: "Learn how Accounting records branch activity, manages journals, and reports balances.",
+    summary: "Learn how Accounting records branch activity, manages balances and periods, and reports across the company.",
     icon: "calculator",
     status: "beta",
   },
@@ -295,7 +295,7 @@ const accountingTopics = [
     sections: [
       { heading: "What it is", body: "Accounting keeps the books for each branch. Most entries are made for you: when you issue an invoice in Sales, receive goods or enter a supplier bill in Purchases, or move stock in Inventory, Accounting records the matching double-entry journal automatically. You never re-type those transactions. The only entries you make by hand in Accounting are manual journals and bank account setup." },
       { heading: "How it works", items: [
-        "Each branch has its own books in the branch currency. The company level only combines branches for reporting.",
+        "Each branch has its own books in the branch currency. Company-level Accounting provides reporting across branches without changing branch records.",
         "Accounting follows what happened. It reads the documents; changing something in Accounting never changes an invoice or a bill.",
         "Journals cannot be edited or deleted. Correct a mistake by reversing the journal; an opposite journal is created and the history is kept.",
         "Every journal balances: total debits equal total credits.",
@@ -305,6 +305,7 @@ const accountingTopics = [
         "Accounting is covered branch by branch. A branch that is not covered does not get Accounting.",
         "If a subscription ends, there is a two-day grace period. After that Accounting becomes read-only: you can still look at everything, but nothing new can be entered. A banner explains why and links to Subscriptions.",
         "What a person can do depends on their permissions: view, create manual journals, edit periods, or manage event retries.",
+        "Pages do not show permission errors; people cannot reach pages they are not allowed to use.",
       ] },
       { heading: "Related", related: ["accounting/document-flow", "accounting/accounting-home", "sales/invoices", "purchases/bills", "inventory/stock"] },
       { heading: "FAQs", faqs: [
@@ -326,7 +327,7 @@ const accountingTopics = [
         columns: ["Document or action", "Accounting effect"],
         rows: [
           ["Sales invoice issued", "Receivables (customer) up; Sales up; Output tax up."],
-          ["Invoice cancelled after issue", "The same entry is reversed through a credit note."],
+          ["Invoice cancelled after issue", "The invoice entry is reversed: Sales and Output tax down; Receivables down."],
           ["Customer pays an invoice", "Cash and bank up; Receivables (customer) down."],
           ["Customer pays with a deposit they hold", "Customer deposits down; Receivables down; no cash moves."],
           ["Customer deposit taken (money left over from a receipt)", "Cash and bank up; Customer deposits up."],
@@ -357,7 +358,7 @@ const accountingTopics = [
       { heading: "FAQs", faqs: [
         { question: "Do I need to enter Sales, Purchases, or Inventory transactions again in Accounting?", answer: "No. Accounting records the matching journal automatically; you never re-type those transactions." },
         { question: "What does GRNI mean?", answer: "Goods Received Not Invoiced holds the value of goods received but not yet billed. The supplier bill clears it." },
-        { question: "What happens when an issued sales invoice is cancelled?", answer: "The same accounting entry is reversed through a credit note." },
+        { question: "What happens when an issued sales invoice is cancelled?", answer: "The invoice entry is reversed: Sales, Output tax, and Receivables go down." },
       ] },
     ],
   },
@@ -452,30 +453,6 @@ const accountingTopics = [
   },
   {
     module: "accounting",
-    slug: "opening-balances-at-go-live",
-    title: "Opening balances at go-live",
-    summary: "Enter a branch's starting balances at go-live and post them as a general-ledger journal.",
-    status: "beta",
-    sections: [
-      { heading: "What it is", body: "Opening balances record what the branch already owns and owes when Accounting goes live. Enter them once for each branch; the entry is posted as a journal in the general ledger." },
-      { heading: "How to enter opening balances", steps: [
-        "Open General, then choose Opening balances.",
-        "Review suggested amounts for stock, unpaid customer invoices, and unpaid supplier bills.",
-        "Enter cash and bank balances from the day before go-live, then add other balances or fixed assets as needed.",
-        "Review the debit and credit totals and the balancing amount to Retained earnings.",
-        "Choose Post opening balances to create the journal.",
-      ] },
-      { heading: "After posting", body: "The page shows the journal number and opening date. To correct the entry, choose Reverse and enter again, then provide a reason." },
-      { heading: "Related", related: ["accounting/journals-ledger", "accounting/chart-of-accounts", "accounting/bank-accounts-settings", "accounting/receivables", "accounting/payables"] },
-      { heading: "FAQs", faqs: [
-        { question: "Is there a separate opening entry for each branch?", answer: "Yes. Opening balances are entered once for each branch." },
-        { question: "What happens when I post opening balances?", answer: "Accounting creates a general-ledger journal dated on the opening date." },
-        { question: "Can I change opening balances after posting?", answer: "You cannot edit the posted entry. Reverse it with a reason, then enter the corrected balances." },
-      ] },
-    ],
-  },
-  {
-    module: "accounting",
     slug: "receivables",
     title: "Receivables",
     summary: "Review what customers owe and the journals behind each customer balance.",
@@ -546,21 +523,23 @@ const accountingTopics = [
         columns: ["Status", "Meaning"],
         rows: [
           ["Open", "Documents and journals dated in it can be saved."],
-          ["On hold", "Temporarily blocked, for example while checking figures. Release it to open it again."],
+          ["On hold", "Normal posting is blocked, for example while checking figures. Approved corrections can still be made. Release it to open it again."],
           ["Closed", "Locked. Documents and journals dated in it are refused."],
         ],
       } },
-      { heading: "How it works", items: [
-        "Choose the branch at the top of the page.",
-        "Periods are closed in order, oldest first.",
-        "Only the most recently closed period can be reopened. A reason is required and kept.",
-        "Closing and reopening need manage permission.",
+      { heading: "Rules", items: [
+        "Periods are managed under Settings, Periods. Choose the branch at the top of the page.",
+        "Periods are closed in order, oldest first. Branches close their own months and do not need to close together.",
+        "Only the most recently closed month can be reopened. A reason is required and kept.",
+        "A month inside a closed accounting year cannot be changed.",
+        "Closing, putting a period on hold, or reopening requires approval by default. A person who can manage periods acts directly.",
+        "The company overview shows where each branch stands.",
       ] },
       { heading: "Related", related: ["accounting/accounting-home", "accounting/journals-ledger", "accounting/document-flow", "accounting/bank-accounts-settings"] },
       { heading: "FAQs", faqs: [
         { question: "Which periods can I close first?", answer: "Periods are closed in order, oldest first." },
-        { question: "Can I reopen an older closed period?", answer: "Only the most recently closed period can be reopened. A reason is required and kept." },
-        { question: "Can I save a journal in an on-hold period?", answer: "No. On hold temporarily blocks dates in that period. Release it to open the period again." },
+        { question: "Can I reopen an older closed period?", answer: "Only the most recently closed month can be reopened. A reason is required and kept." },
+        { question: "Can I save a journal in an on-hold period?", answer: "Normal posting is blocked, but approved corrections can still be made." },
       ] },
     ],
   },
@@ -581,7 +560,7 @@ const accountingTopics = [
       { heading: "Related", related: ["accounting/chart-of-accounts", "accounting/accounting-periods", "accounting/document-flow", "purchases/bills", "purchases/supplier-payments", "sales/payments-and-advances"] },
       { heading: "FAQs", faqs: [
         { question: "What currency is used if I leave a bank account's currency blank?", answer: "The branch currency is used." },
-        { question: "Where are payments recorded before bank accounts are linked to payment methods?", answer: "They are recorded to the general Cash and bank account." },
+        { question: "Where are payments recorded before bank accounts are linked to payment methods?", answer: "They are recorded to Unallocated receipts and payments, except cash which uses Cash on hand." },
         { question: "Does changing the carriage inwards setting change old bills?", answer: "No. A change applies to bills posted afterwards." },
       ] },
     ],
@@ -736,6 +715,276 @@ const accountingTopics = [
       ] },
     ],
   },
+  {
+    module: "accounting",
+    slug: "taxation",
+    title: "Taxation",
+    summary: "Review the tax position for a date range, settle it, and record payments or refunds.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Output tax and recoverable Input tax are recorded from invoices and bills. Taxation shows the position for a date range, settles the balances, and records payments to or refunds from the tax authority." },
+      { heading: "Tax position and settlement", table: {
+        columns: ["Action", "What it shows or records"],
+        rows: [
+          ["Tax position", "Output tax, Input tax, the net amount payable or refundable, and balances still open for the selected date range."],
+          ["Settle the range", "Clears Output tax and Input tax and moves the difference to Tax payable, net settlement. A refund due is recorded in reverse."],
+          ["Pay the tax authority", "Reduces Tax payable and bank or cash. Part payments are allowed; a refund received is recorded in reverse."],
+          ["Withholding tax", "Shows the withholding tax balance. Remitting it reduces the balance and bank or cash."],
+        ],
+      } },
+      { heading: "Rules", items: [
+        "A settled date range cannot overlap an earlier settlement.",
+        "A settlement can be voided only if no payment has been made against it.",
+        "A settlement does not block documents dated in that range. Close the period to stop late documents.",
+      ] },
+      { heading: "Related", related: ["accounting/tax-in-accounting", "accounting/accounting-periods", "accounting/cash-and-bank"] },
+      { heading: "FAQs", faqs: [
+        { question: "Can two settlements cover overlapping dates?", answer: "No. A settled range cannot overlap an earlier settlement." },
+        { question: "Does settling a range stop documents being entered for those dates?", answer: "No. Close the period to stop late documents." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "fixed-assets",
+    title: "Fixed assets",
+    summary: "Manage asset records, acquisitions, depreciation, impairment, and disposals.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Asset Management covers property, plant and equipment, intangible assets, and investment property using the cost model. Shares, bonds, and loans to others are not included." },
+      { heading: "Areas", table: {
+        columns: ["Area", "What it does"],
+        rows: [
+          ["Categories", "Set the asset, accumulated depreciation, and depreciation expense accounts."],
+          ["Asset suppliers", "Maintain a separate supplier list with its own payables account, ledger, ageing, and statements. These are not Purchases suppliers."],
+          ["Acquisition", "A paid acquisition records the asset cost plus non-recoverable tax, recoverable Input tax, and a reduction in bank or cash. A credit acquisition uses fixed-asset payables instead."],
+          ["Depreciation", "Use straight-line (the default) or reducing-balance depreciation. Full-month depreciation starts in the month after the asset is available for use. Run one entry per month, in order, and never into a closed period."],
+          ["Impairment and disposal", "Impairment is recorded as an expense against accumulated depreciation. A disposal records proceeds, removes cost and accumulated depreciation, and records the gain or loss."],
+        ],
+      } },
+      { heading: "Rules", items: [
+        "Assets owned before go-live are added as opening assets and posted with opening balances.",
+        "Asset suppliers are separate from suppliers used in Purchases.",
+      ] },
+      { heading: "Related", related: ["accounting/year-go-live-opening", "accounting/journals-ledger", "accounting/accounting-periods"] },
+      { heading: "FAQs", faqs: [
+        { question: "Are asset suppliers the same as Purchases suppliers?", answer: "No. Asset suppliers have a separate list and payables account." },
+        { question: "When does depreciation start?", answer: "Under the full-month convention, it starts in the month after the asset is available for use." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "financial-reports",
+    title: "Financial reports and issued statements",
+    summary: "Review branch financial statements and issue numbered copies for closed periods.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Each branch has reports in its branch currency under Reports. Reports are built from posted journals only." },
+      { heading: "Reports", table: {
+        columns: ["Report", "What it shows"],
+        rows: [
+          ["Profit or loss", "Revenue, cost of sales, expenses, and profit for a date range."],
+          ["Financial position", "Assets, liabilities, and equity at a date, with a balance check. Profit for the accounting year so far is included in equity."],
+          ["Cash flows", "Cash and bank received and paid for a date range, grouped by purpose, with opening and closing cash and a check line."],
+        ],
+      } },
+      { heading: "Issued statements", items: [
+        "Once every month in a range is closed, a user with permission can issue a numbered copy of the three statements.",
+        "Issuing statements for a full closed accounting year records that year's statements.",
+        "Issuing again creates a new version; earlier versions remain and are marked replaced.",
+        "By default, Admin finance and Admin manager can issue statements. The owner always can.",
+        "The accounting year's closing entry is left out of Profit or loss so the report shows the year's result.",
+      ] },
+      { heading: "Related", related: ["accounting/accounting-periods", "accounting/closing-and-approvals", "accounting/corrections-adjustments", "accounting/company-accounting"] },
+      { heading: "FAQs", faqs: [
+        { question: "Which entries appear in financial reports?", answer: "Reports are built from posted journals only." },
+        { question: "Can I replace an issued statement?", answer: "Issue it again to create a new version. Earlier versions stay available and are marked replaced." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "year-go-live-opening",
+    title: "Accounting year, go-live, and opening balances",
+    summary: "Set the company accounting year, a branch's go-live date, and its starting balances.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "The accounting year and branch go-live dates set the time periods Accounting covers. Opening balances record what a branch already owns and owes when it starts using Accounting." },
+      { heading: "Accounting year and go-live", items: [
+        "One accounting year applies to the whole company, with 12 months starting on the selected month's first day (January by default). Branches cannot have separate accounting years; periods are calendar months.",
+        "Set the year start in company Accounting, Settings. With approval, it can change while a branch is live until the first accounting year is closed. After that it is fixed.",
+        "Each branch has its own go-live date in branch Settings. Documents dated before go-live do not reach Accounting.",
+        "The go-live date can change until the first accounting entry is posted. If opening balances were entered, reverse them first; once another accounting entry is posted, the date is fixed.",
+      ] },
+      { heading: "Opening balances", steps: [
+        "Open General, then Opening balances.",
+        "Review suggested stock value, customer balances, supplier balances, and opening assets.",
+        "Enter bank, cash, and other balance-sheet items not suggested from existing records.",
+        "Review the difference posted to Retained earnings and post the opening balances.",
+      ] },
+      { heading: "Rules", items: [
+        "The opening entry is dated the day before the branch go-live date.",
+        "Opening balances can be left empty. They can be reversed and entered again while nothing else has been posted against them.",
+        "Customer deposits held, supplier advances, and supplier credits are not suggested automatically.",
+      ] },
+      { heading: "Related", related: ["accounting/accounting-overview", "accounting/accounting-periods", "accounting/fixed-assets", "accounting/journals-ledger"] },
+      { heading: "FAQs", faqs: [
+        { question: "Can each branch have its own accounting year?", answer: "No. One accounting year applies to the company; branches use calendar-month periods." },
+        { question: "What date is used for opening balances?", answer: "The day before the branch's go-live date." },
+        { question: "Are customer deposits and supplier advances suggested automatically?", answer: "No. Customer deposits held, supplier advances, and supplier credits are not suggested automatically." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "closing-and-approvals",
+    title: "Closing periods and years, and approvals",
+    summary: "Close accounting periods and years, and understand when an approval is required.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Closing is managed under Settings, Periods and Year-end close. Closing a month follows the period rules; closing a year runs additional checks and posts a closing entry." },
+      { heading: "Closing the year", items: [
+        "The year must have ended, the branch must be live, earlier years must be closed, earlier months must be closed, and the last month must be open.",
+        "All documents and depreciation must be posted before the checklist passes.",
+        "Year-end close posts one entry on the last day of the year. It takes revenue and expense accounts to zero, moves profit or loss to Retained earnings, and closes the last month.",
+        "A closed year cannot be reopened. Later changes are post-closing adjustments.",
+      ] },
+      { heading: "Approvals", items: [
+        "By default, closing or changing a period and closing a year require approval. A company setting can switch this off.",
+        "Branch finance can request; the branch head or above approves. Admin finance can act directly by default, and the owner always can.",
+        "Changes to the year start, go-live date, and approval rules also follow approval rules. Company-level approval is by Admin manager or the owner.",
+        "Pending requests appear on the relevant pages. Each change records who requested and approved it and when.",
+      ] },
+      { heading: "Related", related: ["accounting/accounting-periods", "accounting/financial-reports", "accounting/corrections-adjustments", "accounting/accounting-permissions"] },
+      { heading: "FAQs", faqs: [
+        { question: "Can a closed accounting year be reopened?", answer: "No. Make later changes with a post-closing adjustment." },
+        { question: "What happens when a year is closed?", answer: "Revenue and expense accounts are closed to zero, profit or loss moves to Retained earnings, and the final month is closed." },
+        { question: "Are approval requests recorded?", answer: "Yes. Each change records who requested and approved it and when." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "corrections-adjustments",
+    title: "Corrections and post-closing adjustments",
+    summary: "Correct hand-entered journals or post approved adjustments to a closed accounting year.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Journals are never edited or deleted. Correct a mistake by reversing it and, if needed, posting the right entry with a reason." },
+      { heading: "Correcting a journal", steps: [
+        "In Settings, Periods, choose a hand-entered journal.",
+        "Choose a date in an open month or a month on hold and enter a reason.",
+        "Optionally enter the corrected lines. The original is reversed and the corrected journal is posted.",
+      ] },
+      { heading: "Post-closing adjustments", items: [
+        "After a year is closed, use Settings, Year-end close to enter a balanced adjustment dated inside that year and provide a reason.",
+        "Approval is required unless the person can manage periods. The year stays closed.",
+        "The adjustment appears in that year's statements and adjusted trial balance. The adjusted trial balance shows balances before adjustments, adjustments, and adjusted balances; it leaves out the closing entry.",
+        "An adjustment does not change statements already issued. Issue them again to create a new version.",
+        "Journals created by documents such as invoices, bills, and payments cannot be corrected here; correct the original document instead.",
+      ] },
+      { heading: "Related", related: ["accounting/journals-ledger", "accounting/closing-and-approvals", "accounting/financial-reports", "accounting/accounting-periods"] },
+      { heading: "FAQs", faqs: [
+        { question: "Can I edit or delete a journal?", answer: "No. Reverse it with a reason; the history is kept." },
+        { question: "Can I correct a journal created by an invoice or bill here?", answer: "No. Correct the original document instead." },
+        { question: "Does a post-closing adjustment reopen the year?", answer: "No. The year stays closed." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "budgets",
+    title: "Budgets",
+    summary: "Plan branch revenue and expenses for an accounting year and compare the plan with actual results.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "A budget is a branch-level plan for revenue and expenses, in the branch currency. There is one budget per branch for each accounting year. Budgeting has Budgets and Budget vs actual tabs." },
+      { heading: "Preparing and approving a budget", steps: [
+        "Enter an amount for each revenue and expense account for each month.",
+        "Use Spread to divide a yearly amount equally or by percentages that add to 100, or enter each month directly.",
+        "Submit the budget for approval when ready.",
+      ] },
+      { heading: "Statuses and rules", items: [
+        "A budget moves from Draft to Submitted to Approved. Approval is required by default and can be changed in company settings.",
+        "The person who prepared a budget cannot approve it unless they can manage budgets or are the owner. A rejection needs a reason.",
+        "An approved budget is not edited. Start a revision; the approved revision replaces the previous one, which stays on record as replaced.",
+        "Budget vs actual compares the approved budget with posted journals through a month end, by account. A positive variance is favourable: revenue above plan or spending below plan.",
+        "Company reporting can add approved branch budgets in the company reporting currency.",
+      ] },
+      { heading: "Related", related: ["accounting/company-accounting", "accounting/accounting-periods", "accounting/financial-reports", "accounting/accounting-permissions"] },
+      { heading: "FAQs", faqs: [
+        { question: "Can I edit an approved budget?", answer: "No. Start a revision, which goes through the same approval steps." },
+        { question: "What does a positive variance mean?", answer: "It is favourable: revenue is above plan or spending is below plan." },
+        { question: "Can company reporting combine branch budgets?", answer: "Yes. Approved branch budgets can be added in the company reporting currency." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "company-accounting",
+    title: "Company-level Accounting",
+    summary: "Review accounting settings, combined statements, and balances across company branches.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Company Accounting is for people who look after the whole company. It does not hold separate books; it combines branches for reporting." },
+      { heading: "Pages", table: {
+        columns: ["Page", "What it shows"],
+        rows: [
+          ["Overview", "The accounting year, live branch count, whether branches agree on inter-branch balances, month status across branches, and pending company approvals."],
+          ["Settings, General", "Year start, approval rules for period changes, corrections and budgets, and go-live status for each branch."],
+          ["Settings, Exchange rates", "Reporting currency and one exchange rate per branch. A rate currently applies to every date; changing it changes combined figures and requires approval unless the owner makes the change."],
+          ["Reports, Combined statements", "Statement of financial position, profit or loss, and cash flows for the whole company in the reporting currency."],
+          ["Reports, Inter-branch balances", "What each branch says it is owed by and owes to other branches. The totals should match."],
+        ],
+      } },
+      { heading: "Rules", items: [
+        "Branches are treated as one reporting entity. Amounts owed between branches are excluded from combined statements so internal transfers do not inflate the figures.",
+        "If branches disagree, the balance sheet check and inter-branch page show the difference.",
+        "A branch in a different currency needs an exchange rate before combined statements can be produced.",
+        "Company Accounting requires company-wide access and company accounting permission.",
+      ] },
+      { heading: "Related", related: ["accounting/accounting-overview", "accounting/financial-reports", "accounting/budgets", "accounting/accounting-permissions"] },
+      { heading: "FAQs", faqs: [
+        { question: "Does Company Accounting keep a separate set of books?", answer: "No. It combines branch records for reporting." },
+        { question: "Why are inter-branch amounts excluded from combined statements?", answer: "Branches are treated as one reporting entity, so internal amounts owed do not inflate the combined figures." },
+        { question: "Can I produce combined statements without a rate for a branch in another currency?", answer: "No. A branch in a different currency needs an exchange rate first." },
+      ] },
+    ],
+  },
+  {
+    module: "accounting",
+    slug: "accounting-permissions",
+    title: "Who can do what",
+    summary: "Compare default Accounting access and approval responsibilities by role.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Accounting access is set by role, and each person's access can be adjusted. The table shows default permissions." },
+      { heading: "Default permissions", table: {
+        columns: ["Area", "Branch finance", "Branch head", "Supervisor", "Admin finance", "Admin manager"],
+        rows: [
+          ["Journals, bank, income and expenses", "View, create, edit", "View, create, edit", "View, create, edit", "View, create, edit", "View, create, edit"],
+          ["Fixed assets", "View, create, edit", "View", "View, create", "View, create, edit", "View, create, edit"],
+          ["Taxation", "View, create, edit", "View", "View", "View, create, edit", "View, create, edit"],
+          ["Reports", "View", "View", "View", "View, issue statements", "View, issue statements"],
+          ["Settings (chart, posting rules)", "View", "View", "View", "View, create, edit", "View, create, edit"],
+          ["Periods and year end", "Request", "Request, approve", "Request, approve", "Request, approve, act directly", "Request, approve, act directly"],
+          ["Budgets", "View, prepare, submit", "View, approve", "View, approve", "View, prepare, approve, act directly", "View, prepare, approve, act directly"],
+          ["Company Accounting", "No access", "No access", "No access", "View, request changes", "View, approve changes"],
+        ],
+      } },
+      { heading: "Rules", items: [
+        "The owner can always do everything.",
+        "Company Accounting also requires company-wide access.",
+        "People who can act directly do not need approval. Every action is recorded.",
+      ] },
+      { heading: "Related", related: ["getting-started/permissions", "accounting/closing-and-approvals", "accounting/budgets", "accounting/company-accounting"] },
+      { heading: "FAQs", faqs: [
+        { question: "Can a person act without approval?", answer: "Yes, when their role allows them to act directly. The action is still recorded." },
+        { question: "What is needed to open Company Accounting?", answer: "Company-wide access and company accounting permission." },
+      ] },
+    ],
+  },
 ]
 
 const plannedTopicRows = [
@@ -796,11 +1045,11 @@ const plannedTopicRows = [
   ["reference", "statuses", "Status reference", "A quick table of document workflow statuses."],
   ["reference", "settings-index", "Settings index", "Find settings, their locations, and defaults."],
   ["reference", "changelog", "Changelog", "Review dated changes to ZERP-8."],
-  ["accounting", "tax-returns-and-settlement", "Taxation: tax returns and settlement", "Tax returns and settlement are planned and not yet available."],
-  ["accounting", "fixed-assets", "Fixed assets", "Fixed assets are planned and not yet available."],
-  ["accounting", "year-end-close-currency-revaluation-consolidation", "Year-end close, currency revaluation and consolidation across branches", "Year-end close, currency revaluation, and branch consolidation are planned and not yet available."],
-  ["accounting", "financial-reports", "Financial reports (profit and loss, balance sheet, cash flow)", "Financial reports are planned and not yet available."],
-  ["accounting", "import-bank-statements", "Importing bank statement files", "Importing bank statement files is planned and not yet available."],
+  ["accounting", "budget-transfers-and-controls", "Budget transfers, departments, purchase commitments, and spending controls", "Moving budgets between accounts, department budgets, purchase commitments, and spending controls are planned."],
+  ["accounting", "exchange-rate-methods", "Average and closing exchange rates", "Average and closing exchange rates for combined statements are planned."],
+  ["accounting", "company-branch-reports", "Company reports for branch accounting areas", "Company-level pages for assets, cash and bank, payables, receivables, and taxation across branches are planned."],
+  ["accounting", "equity-and-statement-notes", "Changes in equity and statement notes", "A statement of changes in equity and notes to the statements are planned."],
+  ["accounting", "import-bank-statements", "Importing bank statement files", "Importing bank statement files is planned; statements are currently pasted in."],
 ]
 
 const faqTopics = [

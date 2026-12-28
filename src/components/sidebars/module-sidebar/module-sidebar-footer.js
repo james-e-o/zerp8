@@ -6,7 +6,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui
 import { Settings, Sparkles } from "lucide-react"
 import { NoCollapsibleButton } from "./module-sidebar"
 import { BranchSidebarFooterUser } from "../branch-sidebar/branch-sidebar-footer-user"
-import SidebarThemeToggle from "../sidebar-theme-toggle"
+import PoweredBy from "../powered-by"
 
 export default function ModuleSidebarFooter({ profile, company, branch, onAssistantClick }) {
   const { companyId } = useParams()
@@ -29,8 +29,8 @@ export default function ModuleSidebarFooter({ profile, company, branch, onAssist
         )}
       </div>
 
-      <SidebarThemeToggle />
       <BranchSidebarFooterUser user={profile} companyId={companyId} company={company} branch={branch} />
+      <PoweredBy />
     </SidebarFooter>
   )
 }

@@ -1,17 +1,23 @@
 "use client"
 
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
-import { LogOut, ChevronsUpDown, Building2, Home } from "lucide-react"
+import { LogOut, ChevronsUpDown, Building, Home } from "lucide-react"
 import supabase from "../../../config/supabaseClient"
 import { toast } from "sonner"
-import ThemeMenuItem from "@/components/theme-menu-item"
+import { ThemeSettingsDialog, ThemeSettingsMenuItem } from "@/components/theme-settings-menu-item"
+import { useParams } from "next/navigation"
 
 export function BranchSidebarFooterUser({ user, companyId, company, branch }) {
+  const [themeSettingsOpen, setThemeSettingsOpen] = useState(false)
   const { isMobile } = useSidebar()
   const router = useRouter()
+  const params = useParams()
+  const currentCompanyId = companyId || params.companyId
+  const currentBranchId = branch?.id || branch?.branch_id || params.branchId
 
   const entityName = branch?.name?.trim() || company?.name?.trim() || "Branch"
   const entityInitial = branch?.isheadoffice ? "HO" : entityName.charAt(0).toUpperCase()
@@ -57,22 +63,20 @@ export function BranchSidebarFooterUser({ user, companyId, company, branch }) {
 
             <DropdownMenuSeparator className="text-army" />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <Building2 className="size-4 text-army" />
-                <span>{branch ? "Branch Info" : "Company Info"}</span>
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-
-            <DropdownMenuSeparator className="text-army" />
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => router.push(`/dashboard/company/${companyId}`)}>
+              {currentBranchId && (
+                <DropdownMenuItem onSelect={() => router.push(`/dashboard/company/${currentCompanyId}/branches/${currentBranchId}`)}>
+                  <Building className="size-4 text-army" />
+                  <span>{branch?.name?.trim() ? `${branch.name.trim()} Dashboard` : "Branch Dashboard"}</span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => router.push(`/dashboard/company/${currentCompanyId}`)}>
                 <Home className="size-4 text-army" />
-                <span>Back to Company Dashboard</span>
+                <span>Company Dashboard</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
 
             <DropdownMenuSeparator className="text-army" />
-            <ThemeMenuItem />
+            <ThemeSettingsMenuItem onSelect={() => setThemeSettingsOpen(true)} />
             <DropdownMenuSeparator className="text-army" />
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut className="size-4 text-army" />
@@ -80,6 +84,7 @@ export function BranchSidebarFooterUser({ user, companyId, company, branch }) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <ThemeSettingsDialog open={themeSettingsOpen} onOpenChange={setThemeSettingsOpen} />
       </SidebarMenuItem>
     </SidebarMenu>
   )

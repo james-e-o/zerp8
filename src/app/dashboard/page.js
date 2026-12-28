@@ -192,7 +192,7 @@ function UserDashboardContent() {
             </div>
           </div>
           <Link href={`/dashboard/new-company`}>
-            <Button className="h-9 gap-1.5 bg-core hover:bg-core/90">
+            <Button className="h-9 gap-1.5 bg-core text-white hover:bg-core/90 hover:text-white dark:text-white">
               <Plus className="size-4" />
               Create company
             </Button>
@@ -240,8 +240,10 @@ function UserDashboardContent() {
                         )}
                         <span className="truncate text-gray-900">{company.name}</span>
                       </span>
-                      <span className="text-xs text-gray-500">
-                        {company.badge === 'owner' ? 'Owner' : company.role || 'Staff'}
+                      <span className="inline-flex">
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${company.badge === 'owner' ? 'bg-core text-white' : 'bg-[orange]/70 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200'}`}>
+                          {company.badge === 'owner' ? 'Owner' : 'Staff'}
+                        </span>
                       </span>
                       <span className="flex justify-end">
                         {chip ? (
@@ -270,7 +272,7 @@ function UserDashboardContent() {
                   <li>3. Invite your team</li>
                 </ol>
                 <Link href={`/dashboard/new-company`}>
-                  <Button className="h-9 gap-1.5 bg-core hover:bg-core/90">
+                  <Button className="h-9 gap-1.5 bg-core text-white hover:bg-core/90 hover:text-white dark:text-white">
                     <Plus className="size-4" />
                     Create company
                   </Button>

@@ -15,7 +15,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { AppSidebarHeader } from "@/components/sidebars/app-sidebar/app-sidebar-header"
+import CompanySidebarHeader from "@/components/sidebars/company-sidebar-header"
 import ModuleSidebarContent from "./module-sidebar-content"
 import ModuleSidebarFooter from "./module-sidebar-footer"
 import { DataContext } from "@/app/dashboard/pageLayoutProvider"
@@ -32,8 +32,8 @@ export default function ModuleSidebar({ title, items = [], basePath = "" }) {
 
   return (
     <Sidebar className="bg-white" collapsible="icon">
-      <AppSidebarHeader />
-      <ModuleSidebarContent title={title} items={items} basePath={basePath} company={company} branch={currentBranch} />
+      <CompanySidebarHeader company={company} />
+      <ModuleSidebarContent title={title} items={items} basePath={basePath} />
       <ModuleSidebarFooter
         profile={data.profile}
         company={company}

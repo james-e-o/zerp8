@@ -25,12 +25,12 @@ export default function RootLayout({ children }) {
       <body
         className={`font-Inter h-svh w-full overflow-hidden antialiased dark:bg-navy`}
       >
-        <ThemeProvider>
-          <AuthProvider>
+        <AuthProvider>
+          <ThemeProvider>
             <Toaster richColors position="top-right"  />
             {children}
-          </AuthProvider>
-        </ThemeProvider>
+          </ThemeProvider>
+        </AuthProvider>
       </body>
     </html>
   );

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { toast } from 'sonner'
 
-import { supabase } from '@/config/supabaseClient'
+import supabase from '@/config/supabaseClient'
 import { Card, Empty, Field, PageBody, btnCls, btnGhostCls, inputCls } from '@/components/modules/accounting/ui'
 
 const STYLE = { open: 'bg-emerald-50 text-emerald-700', on_hold: 'bg-amber-50 text-amber-700', closed: 'bg-gray-100 text-gray-600' }

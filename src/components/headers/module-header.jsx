@@ -15,6 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider";
 import { BranchContext } from "@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext";
+import ChatHeaderActions from "@/components/chat/chat-header-actions";
 
 export default function ModuleHeader({ title, children }) {
   const pathname = usePathname();
@@ -137,7 +138,10 @@ export default function ModuleHeader({ title, children }) {
         </Breadcrumb>
       </div>
 
-      <div className="flex items-center gap-2">{children}</div>
+      <div className="flex items-center gap-2">
+        {children}
+        <ChatHeaderActions companyId={companyId} />
+      </div>
     </header>
   );
 }

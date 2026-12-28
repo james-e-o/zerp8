@@ -75,7 +75,8 @@ export default async function BranchLayout({ children, params }) {
     const hasBranchAccess = branchAccess?.has_access === true
 
     if (!hasBranchAccess) {
-      redirect(`/dashboard/company/${companyId}/branches/branch-unauthorized?reason=branch-access&branchId=${branchId}`)
+      // the company layout shows the toast from ?denied=branch
+      redirect(`/dashboard/company/${companyId}?denied=branch`)
     }
   }
 
