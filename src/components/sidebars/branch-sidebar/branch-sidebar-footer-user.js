@@ -38,7 +38,7 @@ export function BranchSidebarFooterUser({ user, companyId, company, branch }) {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" variant="ghost" className="data-[state=open]:bg-transparent cursor-pointer data-[state=open]:border-0 border-0 hover:bg-transparent hover:text-zinc-700 data-[state=open]:text-black">
+            <SidebarMenuButton size="lg" variant="ghost" className="sidebar-footer-trigger data-[state=open]:bg-transparent cursor-pointer data-[state=open]:border-0 border-0 hover:bg-transparent hover:text-zinc-700 data-[state=open]:text-black">
               <Avatar className="items-center border inline-flex rounded-full size-7 justify-center">
                 <AvatarFallback className="rounded-lg text-base text-core font-bold uppercase">{entityInitial}</AvatarFallback>
               </Avatar>

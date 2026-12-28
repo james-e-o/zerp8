@@ -528,6 +528,41 @@ label.rcp-field-label{
 .no_scroll{
   scrollbar-width: none;
 }
+
+body[data-user-theme-background="true"] [aria-label="Branch AI assistant"],
+body[data-user-theme-background="true"] .chat-view-surface {
+  background-color: var(--card) !important;
+  color: var(--card-foreground);
+}
+
+body[data-user-theme-background="true"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-item"]:not(:has([data-slot="sidebar-menu-sub"])) > [data-slot="sidebar-menu-button"],
+body[data-user-theme-background="true"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-sub-button"],
+body[data-user-theme-background="true"] [data-slot="sidebar-footer"] [data-slot="sidebar-menu-button"]:not(.sidebar-ai-trigger),
+body[data-user-theme-background="true"] .sidebar-footer-trigger {
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 0.625rem;
+  background-color: rgb(255 255 255 / 24%);
+}
+
+.dark body[data-user-theme-background="true"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-item"]:not(:has([data-slot="sidebar-menu-sub"])) > [data-slot="sidebar-menu-button"],
+.dark body[data-user-theme-background="true"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-sub-button"],
+.dark body[data-user-theme-background="true"] [data-slot="sidebar-footer"] [data-slot="sidebar-menu-button"]:not(.sidebar-ai-trigger),
+.dark body[data-user-theme-background="true"] .sidebar-footer-trigger {
+  border-color: rgb(255 255 255 / 12%);
+  background-color: rgb(255 255 255 / 8%);
+}
+
+body[data-user-theme-background="true"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-item"]:not(:has([data-slot="sidebar-menu-sub"])) > [data-slot="sidebar-menu-button"]:hover,
+body[data-user-theme-background="true"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-item"]:not(:has([data-slot="sidebar-menu-sub"])) > [data-slot="sidebar-menu-button"][data-active="true"],
+body[data-user-theme-background="true"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-sub-button"]:hover,
+body[data-user-theme-background="true"] [data-slot="sidebar-content"] [data-slot="sidebar-menu-sub-button"][data-active="true"],
+body[data-user-theme-background="true"] [data-slot="sidebar-footer"] [data-slot="sidebar-menu-button"]:not(.sidebar-ai-trigger):hover,
+body[data-user-theme-background="true"] [data-slot="sidebar-footer"] [data-slot="sidebar-menu-button"]:not(.sidebar-ai-trigger)[data-active="true"],
+body[data-user-theme-background="true"] .sidebar-footer-trigger:hover,
+body[data-user-theme-background="true"] .sidebar-footer-trigger[data-state="open"] {
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
 .no_scroll::-webkit-scrollbar{
   display: none;
 }

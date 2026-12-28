@@ -7,7 +7,7 @@ export default function PoweredBy() {
   const { open } = useSidebar()
 
   return (
-    <div className="flex w-full items-center justify-center border-t border-border/60 pt-3">
+    <div className="flex w-full items-center justify-center pt-4">
       {open ? (
         <p className="text-xs text-muted-foreground">
           Powered by <span className="font-semibold text-core">ZERP8</span>

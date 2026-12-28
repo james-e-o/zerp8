@@ -97,7 +97,7 @@ export default function ChatView({ variant = 'dock' }) {
 
   return (
     <div
-      className="relative flex h-full min-h-0 flex-col bg-background"
+      className="chat-view-surface relative flex h-full min-h-0 flex-col bg-background"
       onDragOver={(e) => {
         if (e.dataTransfer?.types?.includes('Files')) {
           e.preventDefault()
@@ -252,7 +252,7 @@ export default function ChatView({ variant = 'dock' }) {
             </div>
           </div>
 
-          <div className="shrink-0 border-t border-border bg-card p-3">
+          <div className="chat-view-footer shrink-0 border-t border-border bg-card p-3">
             <div className={wide ? 'mx-auto w-full max-w-3xl' : ''}>
               {replyTo && (
                 <div className="mb-2 flex items-start justify-between rounded-sm border-l-2 border-core bg-muted px-2 py-1 text-[11px]">

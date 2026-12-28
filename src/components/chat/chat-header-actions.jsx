@@ -1,9 +1,17 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { CompanyInfoContext } from '@/app/dashboard/company/[companyId]/companyInfoProvider'
 import ChatDock from '@/components/chat/chat-dock'
 import { attachChat, avatarSrc, toggleChat, useChat } from '@/lib/chat-store'
 
@@ -14,6 +22,7 @@ export default function ChatHeaderActions({ companyId }) {
   if (!hostId.current) hostId.current = Math.random().toString(36).slice(2)
 
   const { hosts, me, members, unread, open } = useChat()
+  const companyInfo = useContext(CompanyInfoContext)
 
   useEffect(() => {
     if (!companyId) return
@@ -22,6 +31,8 @@ export default function ChatHeaderActions({ companyId }) {
 
   const isHost = hosts[0] === hostId.current
   const person = me ? members[me] : null
+  const companyName = companyInfo?.info?.name || 'Company'
+  const roleLabel = person ? (person.isOwner ? 'Owner' : 'Staff') : 'Company member'
 
   return (
     <>
@@ -41,12 +52,35 @@ export default function ChatHeaderActions({ companyId }) {
           </span>
         )}
       </Button>
-      <Avatar className="size-7 border-2 border-amber-300" title={person?.name || undefined}>
-        <AvatarImage src={avatarSrc(person?.avatar)} alt={person?.name || 'You'} />
-        <AvatarFallback>
-          <img src="/dummy.jpg" alt="" className="size-full object-cover" />
-        </AvatarFallback>
-      </Avatar>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Account information"
+            className="rounded-full p-0"
+          >
+            <Avatar className="size-7 border-2 border-amber-300" title={person?.name || undefined}>
+              <AvatarImage src={avatarSrc(person?.avatar)} alt={person?.name || 'You'} />
+              <AvatarFallback>
+                <img src="/dummy.jpg" alt="" className="size-full object-cover" />
+              </AvatarFallback>
+            </Avatar>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side="bottom" className="w-64">
+          <DropdownMenuLabel className="font-normal">
+            <span className="block truncate font-medium">{person?.name || 'Your account'}</span>
+            <span className="text-xs text-muted-foreground">{roleLabel}</span>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+            Company
+          </DropdownMenuLabel>
+          <div className="px-2 pb-1.5 text-sm font-medium">{companyName}</div>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {isHost && <ChatDock />}
     </>
   )
