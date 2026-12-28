@@ -36,8 +36,11 @@ function PersonAvatar({ person, className = 'size-6' }) {
 // variant: 'dock' (small floating panel), 'expanded' (covers the screen) or 'page' (the /chat route)
 export default function ChatView({ variant = 'dock' }) {
   const chat = useChat()
-  const { me, room, members, messages, hasMore, loading, loadingOlder, unread, replyTo } = chat
+  const { me, room, members, messages, hasMore, loading, loadingOlder, unread, replyTo, connection, notice } = chat
   const companyInfo = useContext(CompanyInfoContext)
+  const chatTitle = companyInfo?.info?.name
+    ? `${companyInfo.info.name} Chat`
+    : room?.name || 'Company chat'
 
   const [editing, setEditing] = useState(null)
   const [dragging, setDragging] = useState(false)
@@ -97,7 +100,7 @@ export default function ChatView({ variant = 'dock' }) {
 
   return (
     <div
-      className="chat-view-surface relative flex h-full min-h-0 flex-col bg-background"
+      className="relative flex h-full min-h-0 flex-col bg-background"
       onDragOver={(e) => {
         if (e.dataTransfer?.types?.includes('Files')) {
           e.preventDefault()
@@ -118,8 +121,16 @@ export default function ChatView({ variant = 'dock' }) {
             <MessageSquare className="size-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-foreground">{companyInfo?.info?.name ? `${companyInfo.info.name} Chat` : room?.name || 'Company chat'}</h2>
-            <p className="text-[10px] text-muted-foreground">{Object.keys(members).length} members</p>
+            <h2 className="truncate text-sm font-semibold text-foreground">{chatTitle}</h2>
+            <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+              <span
+                className={`inline-block size-1.5 rounded-full ${
+                  connection === 'online' ? 'bg-green-500' : connection === 'offline' ? 'bg-red-500' : 'bg-muted-foreground/50'
+                }`}
+                aria-label={connection === 'online' ? 'Connected' : connection === 'offline' ? 'Connection lost' : 'Connecting'}
+              />
+              {Object.keys(members).length} members
+            </p>
           </div>
         </div>
         {variant !== 'page' && (
@@ -133,6 +144,18 @@ export default function ChatView({ variant = 'dock' }) {
           </div>
         )}
       </header>
+
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`shrink-0 px-3 py-1 text-center text-[10px] ${
+            notice === 'lost' ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'
+          }`}
+        >
+          {notice === 'lost' ? 'Connection lost. Trying to reconnect…' : 'Connection restored'}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">
@@ -252,7 +275,7 @@ export default function ChatView({ variant = 'dock' }) {
             </div>
           </div>
 
-          <div className="chat-view-footer shrink-0 border-t border-border bg-card p-3">
+          <div className="shrink-0 border-t border-border bg-card p-3">
             <div className={wide ? 'mx-auto w-full max-w-3xl' : ''}>
               {replyTo && (
                 <div className="mb-2 flex items-start justify-between rounded-sm border-l-2 border-core bg-muted px-2 py-1 text-[11px]">

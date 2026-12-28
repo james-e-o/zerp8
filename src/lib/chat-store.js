@@ -33,6 +33,8 @@ let state = {
   replyTo: null,
   pending: [], // files chosen but not sent yet
   uploading: false,
+  connection: 'connecting', // 'connecting' | 'online' | 'offline'
+  notice: null, // 'lost' | 'restored' (shown inside the chat, not as a toast)
   hosts: [],
 }
 const listeners = new Set()
@@ -127,13 +129,34 @@ function onRealtime(payload) {
   if (incoming && seen) markRead()
 }
 
+let noticeTimer = null
+function setConnection(next) {
+  const prev = state.connection
+  if (next === prev) return
+  clearTimeout(noticeTimer)
+  if (next === 'offline') {
+    set({ connection: 'offline', notice: 'lost' })
+  } else if (next === 'online' && prev === 'offline') {
+    set({ connection: 'online', notice: 'restored' })
+    noticeTimer = setTimeout(() => set({ notice: null }), 3500)
+    catchUp() // fetch what was missed while offline
+  } else {
+    set({ connection: next, notice: null })
+  }
+}
+const goOffline = () => setConnection('offline')
+const goOnline = () => {
+  // The browser is back online: reopen the live channel if it was lost.
+  if (state.connection === 'offline' && refs > 0 && state.room) subscribeRealtime()
+}
+
 function subscribeRealtime() {
   if (channel) {
     supabase.removeChannel(channel)
     channel = null
   }
   if (!state.room?.id) return
-  channel = supabase
+  const ch = supabase
     .channel(`chat-room-${state.room.id}`)
     .on(
       'postgres_changes',
@@ -141,15 +164,18 @@ function subscribeRealtime() {
       onRealtime
     )
     .subscribe((status) => {
-      if (status === 'CHANNEL_ERROR') toast.error('Live chat connection lost. Reload the page to reconnect.')
+      if (channel !== ch) return // an old channel closing after we replaced it
+      if (status === 'SUBSCRIBED') setConnection('online')
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setConnection('offline')
     })
+  channel = ch
 }
 
 async function init(companyId) {
   const token = ++initToken
   set({
     companyId, me: null, room: null, members: {}, messages: [], hasMore: false,
-    loading: true, ready: false, open: false, expanded: false, unread: 0, replyTo: null, pending: [], uploading: false,
+    loading: true, ready: false, open: false, expanded: false, unread: 0, replyTo: null, pending: [], uploading: false, connection: 'connecting', notice: null,
   })
 
   const { data: auth } = await supabase.auth.getUser()
@@ -202,6 +228,10 @@ async function catchUp() {
 // Each header calls this on mount. The first mounted host draws the floating panel.
 export function attachChat(companyId, hostId) {
   refs += 1
+  if (refs === 1 && typeof window !== 'undefined') {
+    window.addEventListener('offline', goOffline)
+    window.addEventListener('online', goOnline)
+  }
   if (hostId) set({ hosts: [...state.hosts, hostId] })
   if (state.companyId !== companyId) {
     init(companyId)
@@ -211,6 +241,10 @@ export function attachChat(companyId, hostId) {
   }
   return () => {
     refs -= 1
+    if (refs <= 0 && typeof window !== 'undefined') {
+      window.removeEventListener('offline', goOffline)
+      window.removeEventListener('online', goOnline)
+    }
     if (hostId) set({ hosts: state.hosts.filter((h) => h !== hostId) })
     if (refs <= 0 && channel) {
       supabase.removeChannel(channel)

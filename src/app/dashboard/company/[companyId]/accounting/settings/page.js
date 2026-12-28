@@ -22,6 +22,9 @@ export default function CompanyAccountingSettingsPage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [dates, setDates] = useState({})
+
+  // No accounting year until the owner chooses one. January is only the suggestion shown in the list.
+  const yearUnset = year?.start_month == null
   const [tick, setTick] = useState(0)
 
   const load = useCallback(async () => {
@@ -36,7 +39,7 @@ export default function CompanyAccountingSettingsPage() {
     else {
       const row = Array.isArray(y.data) ? y.data[0] : y.data
       setYear(row || null)
-      if (row) { setMonth(row.start_month); setRules({ close: row.close_approval, correction: row.correction_approval }) }
+      if (row) { setMonth(row.start_month ?? 1); setRules({ close: row.close_approval, correction: row.correction_approval }) }
     }
     if (b.error) { toast.error(b.error.message || 'Could not load the branches'); setBranches([]) } else setBranches(b.data || [])
     setTick((t) => t + 1)
@@ -55,6 +58,7 @@ export default function CompanyAccountingSettingsPage() {
   }
 
   async function goLive(branchId) {
+    if (yearUnset) return toast.error('Set the accounting year first')
     const date = dates[branchId]
     if (!date) return toast.error('Choose the go-live date')
     if (!window.confirm(`Switch accounting on for this branch from ${date}?`)) return
@@ -76,15 +80,20 @@ export default function CompanyAccountingSettingsPage() {
       <Card className="space-y-3 p-4">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Accounting year</h2>
-          <p className="mt-0.5 text-xs text-gray-500">Current year: {year?.current_year_name}. One year for the whole company, 12 months from the 1st of the month you choose. Periods are calendar months.</p>
+          <p className="mt-0.5 text-xs text-gray-500">
+            {yearUnset
+              ? 'Not set yet. Choose the month your accounting year starts. January to December is suggested, but nothing is set until you save. Branches cannot go live before this is set.'
+              : `Current year: ${year?.current_year_name}. `}
+            One year for the whole company, 12 months from the 1st of the month you choose. Periods are calendar months.
+          </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Year starts on the 1st of">
             <select className={`${inputCls} w-44`} value={month} disabled={year?.year_closed} onChange={(e) => setMonth(Number(e.target.value))}>
-              {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+              {MONTHS.map((m, i) => <option key={m} value={i + 1}>{yearUnset && i === 0 ? 'January (suggested)' : m}</option>)}
             </select>
           </Field>
-          <button className={btnCls} disabled={busy || year?.year_closed || month === year?.start_month} onClick={() => request('change_year_start', null, { month }, 'Year start changed')}>Save</button>
+          <button className={btnCls} disabled={busy || year?.year_closed || (!yearUnset && month === year?.start_month)} onClick={() => request('change_year_start', null, { month }, yearUnset ? 'Accounting year set' : 'Year start changed')}>{yearUnset ? 'Set accounting year' : 'Save'}</button>
         </div>
         <p className="text-[11px] text-gray-400">
           {year?.year_closed ? 'The first accounting year is closed, so the year start can no longer be changed.'
@@ -127,6 +136,7 @@ export default function CompanyAccountingSettingsPage() {
 
       <Card>
         <p className="border-b border-gray-100 px-3 py-2 text-xs font-semibold text-slate-900">Branches and go-live</p>
+        {yearUnset && <p className="border-b border-amber-100 bg-amber-50 px-3 py-2 text-[11px] text-amber-700">Set the accounting year above before switching a branch on.</p>}
         {branches.length === 0 ? <Empty>No branches.</Empty> : (
           <table className="w-full text-xs">
             <thead>
@@ -155,7 +165,7 @@ export default function CompanyAccountingSettingsPage() {
                     {!b.is_live ? (
                       <span className="flex justify-end gap-2">
                         <input type="date" className={inputCls} value={dates[b.branch_id] || ''} onChange={(e) => setDates({ ...dates, [b.branch_id]: e.target.value })} />
-                        <button className={btnCls} disabled={busy} onClick={() => goLive(b.branch_id)}>Go live</button>
+                        <button className={btnCls} disabled={busy || yearUnset} title={yearUnset ? 'Set the accounting year first' : undefined} onClick={() => goLive(b.branch_id)}>Go live</button>
                       </span>
                     ) : !b.has_postings && !b.pending_request ? (
                       <span className="flex justify-end gap-2">
