@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider";
 import ChatHeaderActions from "@/components/chat/chat-header-actions";
+import NotificationBell from "@/components/notifications/notification-bell";
 
 export default function CompanyHeader({ children }) {
   const pathname = usePathname();
@@ -98,6 +99,7 @@ export default function CompanyHeader({ children }) {
 
       <div className="flex items-center gap-2">
         {children}
+        <NotificationBell companyId={companyId} />
         <ChatHeaderActions companyId={companyId} />
       </div>
     </header>

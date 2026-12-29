@@ -6,6 +6,7 @@ import { CompanyInfoContext } from "./companyInfoProvider"
 import { RefreshContext } from "@/app/dashboard/pageLayoutProvider"
 import { ReusableCompanySidebar } from "./companyLayoutClient"
 import { AccessGate } from "@/components/access-gate"
+import WaitingForMeCard from "@/components/notifications/waiting-for-me-card"
 import supabase from "@/config/supabaseClient"
 import useAccess from "@/hooks/use-access"
 import {
@@ -297,6 +298,9 @@ export default function CompanyPage() {
           staffCount={48}
           planLabel={access.isOwner ? "trial" : undefined}
         />
+
+        {/* What is waiting for this person's decision (hidden when nothing is) */}
+        <WaitingForMeCard companyId={companyId} className="mb-3" />
 
         {/* ==================== OWNER VIEW ==================== */}
         {access.isOwner && (

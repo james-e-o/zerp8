@@ -10,6 +10,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { BranchContext } from "@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext";
 import { CompanyInfoContext } from "@/app/dashboard/company/[companyId]/companyInfoProvider";
 import ChatHeaderActions from "@/components/chat/chat-header-actions";
+import NotificationBell from "@/components/notifications/notification-bell";
 
 export default function BranchHeader({ children }) {
   const pathname = usePathname();
@@ -170,6 +171,7 @@ export default function BranchHeader({ children }) {
 
       <div className="flex items-center gap-2">
         {children}
+        <NotificationBell companyId={companyId} />
         <ChatHeaderActions companyId={companyId} />
       </div>
     </header>

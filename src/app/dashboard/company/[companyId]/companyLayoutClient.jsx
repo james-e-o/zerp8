@@ -7,8 +7,6 @@ import { Spinner } from "@/components/ui/spinner"
 import { AppSidebar } from "@/components/sidebars/company-sidebar/company-sidebar"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import CompanyHeader from "@/components/headers/company-header"
-import { Button } from "@/components/ui/button"
-import { Bell } from "lucide-react"
 import { CompanyInfoContext } from "./companyInfoProvider"
 import { AccessProvider } from "@/hooks/use-access"
 import RouteGuard from "@/components/route-guard"
@@ -129,16 +127,7 @@ export const ReusableCompanySidebar = ({ children }) => {
       <SidebarInset className="h-svh overflow-hidden static">
         <div className="flex flex-col h-full">
           <div className="h-12 border-b">
-            <CompanyHeader>
-              <div className="flex">
-                <Button variant="ghost" size="icon" className="relative ml-3">
-                  <Bell className="h-5 w-5" />
-                  <span className="absolute -top-0.5 -right-0.5 text-[9px] bg-red-600 translate-x-[-48.8%] translate-y-[48.9%] text-white font-semibold flex items-center justify-center size-3.5 rounded-full">
-                    3
-                  </span>
-                </Button>
-              </div>
-            </CompanyHeader>
+            <CompanyHeader />
           </div>
           <SubscriptionStatusBanner status={subscriptionStatus} companyId={companyId} />
           <div className="grow overflow-y-hidden">

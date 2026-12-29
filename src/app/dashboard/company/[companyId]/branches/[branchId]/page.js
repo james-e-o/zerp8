@@ -8,6 +8,7 @@ import { CompanyInfoContext } from "../../companyInfoProvider"
 import { ReusableBranchSidebar } from "./branchLayoutClient"
 import { ModuleAccessProvider } from "@/components/subscriptions/module-access-context"
 import ModuleAccessBanner from "@/components/subscriptions/module-access-banner"
+import WaitingForMeCard from "@/components/notifications/waiting-for-me-card"
 import {
   MapPin,
   Phone,
@@ -188,6 +189,8 @@ export default function BranchPage() {
         )}
 
         <BranchRecordHeader branch={currentBranch} />
+
+        <WaitingForMeCard companyId={companyId} branchId={branchId} />
 
         <KpiStrip
           items={[

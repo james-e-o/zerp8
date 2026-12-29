@@ -23,7 +23,7 @@ export default async function RfqsLayout({ children, params }) {
         action={
           <Link
             href={`${basePath}/new`}
-            className="rounded-md bg-core px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-core/90"
+            className="rounded-md bg-core px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-core/90"
           >
             New RFQ
           </Link>

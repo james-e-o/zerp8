@@ -64,7 +64,7 @@ export default function RfqListPage({ status = 'all' }) {
   if (errorMessage) return <p className="p-4 text-xs text-red-600">{errorMessage}</p>
 
   return (
-    <div className="h-full overflow-auto rounded-sm border border-border bg-card">
+    <div className="h-fit overflow-auto rounded border border-border bg-card">
       {rfqs.length === 0 ? (
         <p className="p-6 text-center text-xs text-muted-foreground">No RFQs found.</p>
       ) : (
