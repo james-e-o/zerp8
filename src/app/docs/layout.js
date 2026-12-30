@@ -1,8 +1,8 @@
 import DocsShell from "./components/docs-shell"
 
 export const metadata = {
-  title: "Docs | ZERP-8",
-  description: "Guides to setting up and using ZERP-8.",
+  title: "Docs | wipify",
+  description: "Guides to setting up and using wipify.",
 }
 
 export default function DocsLayout({ children }) {

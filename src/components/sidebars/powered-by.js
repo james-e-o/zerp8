@@ -10,10 +10,10 @@ export default function PoweredBy() {
     <div className="flex w-full items-center justify-center pt-4">
       {open ? (
         <p className="text-xs text-muted-foreground">
-          Powered by <span className="font-semibold text-core">ZERP8</span>
+          Powered by <span className="font-semibold text-core">wipify</span>
         </p>
       ) : (
-        <Image src="/zerp8-logo.png" alt="ZERP8" width={20} height={20} className="size-5 object-contain" />
+        <Image src="/wiplee-logo.png" alt="wipify" width={20} height={20} className="size-5 object-contain" />
       )}
     </div>
   )

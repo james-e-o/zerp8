@@ -34,7 +34,7 @@ const LandingHeader = () => {
           <div className="inline-flex font-extrabold pt-0 md:pt-0 size-8 justify-center">
               {/* <Image className="dark:invert w-7/8 scale-75 " src="/logo.png" alt="logo" width={200} height={200} priority /> */}
           </div>
-          ZERP-8
+          wipify
         </Link>
 
         {/* NAV LINKS (Desktop) */}

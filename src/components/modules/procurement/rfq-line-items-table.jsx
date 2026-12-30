@@ -16,7 +16,7 @@ const blankLine = () => ({ variantId: '', quantity: 1, targetCost: '', notes: ''
 
 // Unit of measure comes from the catalog entry; shown read-only.
 const uomOf = (variant) =>
-  variant?.unit || variant?.uom || variant?.unitOfMeasure || variant?.unit_name || variant?.measurementUnit || ''
+  variant?.unitLabel || variant?.unit || variant?.uom || variant?.unitOfMeasure || variant?.unit_name || variant?.measurementUnit || ''
 
 // The currency symbol of the branch currency (falls back to the code).
 function currencySymbol(code) {

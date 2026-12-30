@@ -24,6 +24,7 @@ let state = {
   expanded: false, // in-place panel
   tab: 'waiting', // 'waiting' | 'notifications'
   hosts: [],
+  online: true, // false while the network or the server cannot be reached
 }
 const listeners = new Set()
 let refs = 0
@@ -31,6 +32,7 @@ let channel = null
 let token = 0
 let timer = null
 let focusHandler = null
+let netHandlers = null
 let reloadTimer = null
 let channelSeq = 0
 
@@ -47,8 +49,20 @@ export function useNotifications() {
 }
 export const getNotificationState = () => state
 
+// A failure caused by the connection itself (no network, server unreachable). Never toasted:
+// the connection dot in the header shows it instead.
+const isNetworkError = (error) => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
+  const text = String(error?.message || error || '').toLowerCase()
+  return text.includes('failed to fetch') || text.includes('networkerror') || text.includes('network request failed') || text.includes('load failed') || text.includes('fetch failed')
+}
+
 const fail = (message, error) => {
   console.error(message, error)
+  if (isNetworkError(error)) {
+    if (state.online) set({ online: false })
+    return
+  }
   toast.error(message, { id: 'notifications-error' })
 }
 
@@ -64,13 +78,23 @@ export async function refreshNotifications(opts = {}) {
   ])
   if (myToken !== token) return
   if (list.error || count.error || waiting.error) {
-    fail('Could not load notifications.', list.error || count.error || waiting.error)
+    const loadError = list.error || count.error || waiting.error
+    if (isNetworkError(loadError)) {
+      // Offline: keep what is on screen and let the connection dot say so. No toast.
+      console.error('Notifications: connection problem', loadError)
+      set({ loading: false, ready: true, online: false })
+      return
+    }
+    // A background refresh never interrupts with a toast; only a load the person asked for does.
+    if (opts.silent) console.error('Could not refresh notifications.', loadError)
+    else fail('Could not load notifications.', loadError)
     set({ loading: false, ready: true })
     return
   }
   const items = list.data || []
   const activities = waiting.data || []
   set({
+    online: true,
     items,
     hasMore: items.length >= PAGE,
     unread: Number(count.data || 0),
@@ -147,6 +171,16 @@ async function start(companyId) {
   }
   clearInterval(timer)
   focusHandler = () => { if (document.visibilityState === 'visible') refreshNotifications({ silent: true }) }
+  if (netHandlers) {
+    window.removeEventListener('online', netHandlers.up)
+    window.removeEventListener('offline', netHandlers.down)
+  }
+  netHandlers = {
+    up: () => refreshNotifications({ silent: true }), // back online: reload, which also turns the dot green
+    down: () => set({ online: false }),
+  }
+  window.addEventListener('online', netHandlers.up)
+  window.addEventListener('offline', netHandlers.down)
   window.addEventListener('focus', focusHandler)
   document.addEventListener('visibilitychange', focusHandler)
   timer = setInterval(() => { if (document.visibilityState === 'visible') refreshNotifications({ silent: true }) }, POLL_MS)
@@ -162,6 +196,11 @@ function teardown() {
     window.removeEventListener('focus', focusHandler)
     document.removeEventListener('visibilitychange', focusHandler)
     focusHandler = null
+  }
+  if (netHandlers) {
+    window.removeEventListener('online', netHandlers.up)
+    window.removeEventListener('offline', netHandlers.down)
+    netHandlers = null
   }
 }
 

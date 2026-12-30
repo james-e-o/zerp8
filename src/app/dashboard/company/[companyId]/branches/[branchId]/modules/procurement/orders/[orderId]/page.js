@@ -21,6 +21,14 @@ import supabase from '@/config/supabaseClient'
 import { useMoney } from '@/components/modules/procurement/supplier-credit-shared'
 import { OrderStatusBadge } from '@/components/modules/procurement/purchase-orders-list-page'
 import {
+  LineChangeMarker,
+  changeText,
+  formatWhen,
+  usePersonNames,
+  usePurchaseOrderChanges,
+} from '@/components/modules/procurement/po-change-history'
+import { uomLabel } from '@/lib/uom'
+import {
   autoTable,
   drawFooters,
   drawHeader,
@@ -49,7 +57,9 @@ import {
 const ADJUSTMENT_LABELS = { excess: 'Excess', wrong_item: 'Wrong item' }
 
 const CANCEL_ELIGIBLE_STATUSES = ['open', 'sent', 'partially_received']
-const EDITABLE_STATUSES = ['open', 'sent']
+const EDITABLE_STATUSES = ['open', 'sent', 'partially_received']
+// Cancelled, closed and fully received orders cannot be edited. They can be duplicated into a new draft.
+const DUPLICATE_STATUSES = ['cancelled', 'closed', 'fully_received']
 
 export default function PurchaseOrderDetailPage() {
   const { u, companyId, branchId, orderId } = useParams()
@@ -63,6 +73,7 @@ export default function PurchaseOrderDetailPage() {
   const [sourceRfq, setSourceRfq] = useState(null)
   const [quarantineTotal, setQuarantineTotal] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
+  const [isDuplicating, setIsDuplicating] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
 
   const [canCancel, setCanCancel] = useState(false)
@@ -102,7 +113,7 @@ export default function PurchaseOrderDetailPage() {
         const { data: orderRow, error: orderError } = await supabase
           .from('purchase_orders')
           .select(
-            'id, title, order_number, status, notes, expected_delivery_date, created_at, branch, supplier:suppliers(name, email), source_rfq'
+            'id, title, order_number, status, notes, expected_delivery_date, created_at, created_by, updated_at, updated_by, currency, delivery_warehouse, branch, supplier:suppliers(name, email), source_rfq'
           )
           .eq('id', orderId)
           .eq('branch', branchId)
@@ -144,7 +155,7 @@ export default function PurchaseOrderDetailPage() {
         if (variantIds.length > 0) {
           const { data: variantRows, error: variantError } = await supabase
             .from('product_variants')
-            .select('id, product, variant_label, sku')
+            .select('id, product, variant_label, sku, unit_symbol, base_quantity')
             .in('id', variantIds)
 
           if (variantError) throw variantError
@@ -187,6 +198,7 @@ export default function PurchaseOrderDetailPage() {
             productTitle: product?.title || 'Product unavailable',
             variantLabel: variant?.variant_label || 'Default variant',
             sku: variant?.sku || '',
+            unitLabel: uomLabel(variant),
             inQuarantine: quarantineByLine.get(row.id) || 0,
           }
         }))
@@ -249,6 +261,9 @@ export default function PurchaseOrderDetailPage() {
   const orderItems = items.filter((item) => !item.adjustment_kind)
   const adjustments = items.filter((item) => item.adjustment_kind)
   const total = orderItems.reduce((sum, item) => sum + Number(item.line_total || 0), 0)
+  const { changes, byLine, names: changeNames } = usePurchaseOrderChanges(order?.id, companyId)
+  const summaryNames = usePersonNames(companyId, [order?.created_by, order?.updated_by])
+  const removedLines = changes.filter((change) => change.kind === 'line_removed')
   const adjustmentsTotal = adjustments.reduce((sum, item) => sum + Number(item.line_total || 0), 0)
 
   const buildMailtoHref = () => {
@@ -342,7 +357,7 @@ export default function PurchaseOrderDetailPage() {
       y = drawLabelledText(doc, y + 1, 'Reference', order.title && order.title !== order.order_number ? order.title : '')
 
       const productName = (item) =>
-        item.variantLabel !== 'Default variant' ? `${item.productTitle} · ${item.variantLabel}` : item.productTitle
+        (item.variantLabel !== 'Default variant' ? `${item.productTitle} · ${item.variantLabel}` : item.productTitle).toUpperCase()
       const alignRight = (indexes) => (data) => {
         if (['head', 'foot'].includes(data.section) && indexes.includes(data.column.index)) data.cell.styles.halign = 'right'
       }
@@ -354,13 +369,17 @@ export default function PurchaseOrderDetailPage() {
           String(index + 1),
           productName(item),
           item.sku || '—',
-          Number(item.quantity_ordered || 0).toLocaleString(),
+          `${Number(item.quantity_ordered || 0).toLocaleString()} ${item.unitLabel || ''}`.trim(),
           formatMoney(item.unit_cost_snapshot),
           formatMoney(item.line_total),
         ]),
         foot: [['', '', '', '', adjustments.length > 0 ? 'Ordered total' : 'Total (before tax)', formatMoney(total, currencyCode)]],
-        columnStyles: { 0: { cellWidth: 9 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
-        didParseCell: alignRight([3, 4, 5]),
+        columnStyles: { 0: { cellWidth: 9 }, 2: { cellWidth: 26 }, 3: { halign: 'right', cellWidth: 24 }, 4: { halign: 'right', cellWidth: 28 }, 5: { halign: 'right', cellWidth: 30 } },
+        didParseCell: (data) => {
+          alignRight([3, 4, 5])(data)
+          if (data.section === 'body') data.cell.styles.valign = 'top'
+          if (data.section === 'body' && data.column.index === 1) data.cell.styles.fontSize = 7.5
+        },
       }))
 
       let finalY = (doc.lastAutoTable?.finalY || y) + 6
@@ -396,6 +415,65 @@ export default function PurchaseOrderDetailPage() {
     } catch (error) {
       console.error('Failed to generate purchase order PDF:', error)
       toast.error(error.message || 'Could not generate the purchase order PDF.')
+    }
+  }
+
+  // Cancelled, closed and fully received orders are not edited. Duplicating makes a new draft
+  // with the same lines, which is reviewed and created like any other order.
+  const duplicateOrder = async () => {
+    if (!order || isDuplicating) return
+    setIsDuplicating(true)
+    try {
+      const { data: auth, error: authError } = await supabase.auth.getUser()
+      if (authError) throw authError
+      if (!auth?.user) throw new Error('Could not identify the signed-in user.')
+      let creatorId = auth.user.id
+      const { data: company, error: companyError } = await supabase.from('companies').select('owner').eq('id', companyId).single()
+      if (companyError) throw companyError
+      if (company.owner !== auth.user.id) {
+        const { data: staff, error: staffError } = await supabase
+          .from('staff').select('id').eq('user', auth.user.id).eq('company', companyId).maybeSingle()
+        if (staffError) throw staffError
+        if (!staff?.id) throw new Error('Could not find your staff record.')
+        creatorId = staff.id
+      }
+
+      const stamp = new Date()
+      const orderNumber = `PO-${String(stamp.getFullYear()).slice(2)}${String(stamp.getMonth() + 1).padStart(2, '0')}${String(stamp.getDate()).padStart(2, '0')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+      // The supplier is kept: a repeat order usually goes to the same supplier.
+      const { data: supplierRow } = await supabase.from('purchase_orders').select('supplier').eq('id', order.id).maybeSingle()
+      const payload = {
+        orderNumber,
+        supplierId: supplierRow?.supplier || '',
+        neededBy: '',
+        notes: order.notes || '',
+        items: orderItems.map((item) => ({
+          variantId: item.variant,
+          qty: Number(item.quantity_ordered || 0),
+          standardCostPrice: 0,
+          unitCost: Number(item.unit_cost_snapshot || 0),
+          costCurrency: order.currency || currentBranch?.base_currency || '',
+          deliveryWarehouse: '',
+        })),
+        manualRates: {},
+        titleIsCustom: false,
+        deliveryWarehouse: order.delivery_warehouse || '',
+        duplicatedFromNumber: order.order_number || '',
+      }
+
+      const { data, error } = await supabase
+        .from('purchase_order_drafts')
+        .insert({ company: companyId, branch: branchId, title: orderNumber, payload, created_by: creatorId, updated_by: creatorId })
+        .select('id')
+        .single()
+      if (error) throw error
+      toast.success('Draft created from this order. Review it, then create the order.')
+      router.push(`${base}/new?draft=${data.id}`)
+    } catch (error) {
+      console.error('Failed to duplicate purchase order:', error)
+      toast.error(error.message || 'Could not duplicate this order.')
+    } finally {
+      setIsDuplicating(false)
     }
   }
 
@@ -510,6 +588,18 @@ export default function PurchaseOrderDetailPage() {
                 <Pencil className="mr-1.5 size-3" /> Edit
               </Button>
             </Link>
+          )}
+          {DUPLICATE_STATUSES.includes(order.status) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 rounded-sm text-xs"
+              onClick={duplicateOrder}
+              disabled={isDuplicating}
+            >
+              {isDuplicating ? 'Duplicating...' : 'Duplicate into a draft'}
+            </Button>
           )}
           {canCancel && order.status === 'fully_received' && (
             <Button
@@ -672,9 +762,19 @@ export default function PurchaseOrderDetailPage() {
           <div>
             <dt className="text-[10px] text-muted-foreground">Created</dt>
             <dd className="mt-1 font-medium text-foreground">
-              {order.created_at ? new Date(order.created_at).toLocaleDateString() : '—'}
+              {order.created_at ? formatWhen(order.created_at) : '—'}
+              {order.created_by ? <span className="block text-[10px] font-normal text-muted-foreground">by {summaryNames[order.created_by] || '…'}</span> : null}
             </dd>
           </div>
+          {order.updated_by && (
+            <div>
+              <dt className="text-[10px] text-muted-foreground">Last updated</dt>
+              <dd className="mt-1 font-medium text-foreground">
+                {order.updated_at ? formatWhen(order.updated_at) : '—'}
+                <span className="block text-[10px] font-normal text-muted-foreground">by {summaryNames[order.updated_by] || '…'}</span>
+              </dd>
+            </div>
+          )}
           <div>
             <dt className="text-[10px] text-muted-foreground">Branch currency</dt>
             <dd className="mt-1 font-medium text-foreground">{currentBranch?.base_currency || '—'}</dd>
@@ -725,14 +825,18 @@ export default function PurchaseOrderDetailPage() {
               <tbody className="divide-y divide-border">
                 {orderItems.map((item) => (
                   <tr key={item.id}>
-                    <td className="px-4 py-2 font-medium text-foreground">
+                    <td className="max-w-[300px] whitespace-normal break-words px-4 py-2 align-top text-[11px] font-medium uppercase text-foreground">
                       {item.productTitle}
                       {item.variantLabel !== 'Default variant' && (
                         <span className="ml-1 text-muted-foreground">· {item.variantLabel}</span>
                       )}
+                      <LineChangeMarker entries={byLine[item.id]} names={changeNames} money={money} />
                     </td>
                     <td className="px-4 py-2 text-muted-foreground">{item.sku || '—'}</td>
-                    <td className="px-4 py-2 text-right text-foreground">{Number(item.quantity_ordered || 0).toLocaleString()}</td>
+                    <td className="px-4 py-2 text-right align-top text-foreground">
+                      {Number(item.quantity_ordered || 0).toLocaleString()}
+                      {item.unitLabel ? <span className="ml-1 text-[10px] text-muted-foreground">{item.unitLabel}</span> : null}
+                    </td>
                     <td className="px-4 py-2 text-right text-foreground">{Number(item.quantity_received || 0).toLocaleString()}</td>
                     <td className="px-4 py-2 text-right text-foreground">
                       {item.inQuarantine > 0 ? (
@@ -765,6 +869,33 @@ export default function PurchaseOrderDetailPage() {
           </div>
         )}
       </section>
+
+      {changes.length > 0 && (
+        <section className="overflow-hidden border border-border rounded-sm bg-card">
+          <h2 className="border-b border-border bg-muted px-4 py-3 text-xs font-semibold text-foreground">
+            Change history
+          </h2>
+          <ul className="divide-y divide-border text-xs">
+            {changes.map((change) => {
+              const line = items.find((item) => item.id === change.line_id)
+              const subject = line
+                ? `${line.productTitle}${line.variantLabel !== 'Default variant' ? ` · ${line.variantLabel}` : ''}`
+                : change.kind === 'header' ? 'Order' : 'Removed line'
+              return (
+                <li key={change.id} className="flex flex-wrap items-start justify-between gap-2 px-4 py-2">
+                  <span className="min-w-0">
+                    <span className="block text-[10px] font-medium uppercase text-muted-foreground">{subject}</span>
+                    <span className="block text-foreground">{changeText(change, money)}</span>
+                    {change.reason ? <span className="block italic text-muted-foreground">“{change.reason}”</span> : null}
+                  </span>
+                  <span className="shrink-0 text-[10px] text-muted-foreground">{changeNames[change.changed_by] || 'Someone'} · {formatWhen(change.changed_at)}</span>
+                </li>
+              )
+            })}
+          </ul>
+          {removedLines.length > 0 && <p className="border-t border-border px-4 py-2 text-[10px] text-muted-foreground">Removed lines are no longer on the order. They are kept here for the record.</p>}
+        </section>
+      )}
 
       {adjustments.length > 0 && (
         <section className="overflow-hidden border border-border rounded-sm bg-card">

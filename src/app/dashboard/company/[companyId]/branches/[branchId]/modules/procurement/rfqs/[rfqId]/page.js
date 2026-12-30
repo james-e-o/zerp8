@@ -50,7 +50,6 @@ export default function RfqDetailPage() {
   const [rfq, setRfq] = useState(null)
   const [lines, setLines] = useState([])
   const [supplier, setSupplier] = useState(null)
-  const [warehouseName, setWarehouseName] = useState('')
   const [convertedOrder, setConvertedOrder] = useState(null)
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
@@ -77,6 +76,10 @@ export default function RfqDetailPage() {
 
   const variantIds = useMemo(() => lines.map((line) => line.variant).filter(Boolean), [lines])
   const { names: variantNames } = useVariantNames(variantIds)
+  // Product names print in capitals everywhere on this page and in the PDF.
+  const productName = (variantId, fallback = 'Product unavailable') =>
+    (variantNames[variantId]?.display || fallback).toUpperCase()
+  const unitOf = (variantId) => variantNames[variantId]?.unitLabel || ''
   const currentCurrency = rfq?.currency || currentBranch?.base_currency || ''
   const currencySymbol = useBranchCurrencySymbol(currentCurrency)
   const canConvert = readyToConvert ?? isRfqReadyToConvert(lines)
@@ -114,17 +117,6 @@ export default function RfqDetailPage() {
         supplierRow = data || null
       }
 
-      let warehouseLabel = ''
-      if (row.delivery_warehouse) {
-        const { data, error } = await supabase
-          .from('warehouses')
-          .select('name')
-          .eq('id', row.delivery_warehouse)
-          .maybeSingle()
-        if (error) throw error
-        warehouseLabel = data?.name || ''
-      }
-
       let orderRow = null
       const convertedOrderId = typeof row.converted_order === 'object'
         ? row.converted_order?.id
@@ -142,7 +134,6 @@ export default function RfqDetailPage() {
       setRfq(row)
       setLines(lineRows || [])
       setSupplier(supplierRow)
-      setWarehouseName(warehouseLabel)
       setConvertedOrder(orderRow)
       setPrices(Object.fromEntries((lineRows || []).map((line) => [
         line.id,
@@ -287,7 +278,7 @@ export default function RfqDetailPage() {
         sourceRfqNumber: rfq.rfq_number || '',
         manualRates: {},
         titleIsCustom: Boolean(rfq.name),
-        deliveryWarehouse: rfq.delivery_warehouse || '',
+        deliveryWarehouse: '',
       }
       const title = (rfq.name || payload.orderNumber).trim()
 
@@ -395,7 +386,6 @@ export default function RfqDetailPage() {
 
       y = drawInfoBlocks(doc, y, [
         { label: 'Supplier', lines: [supplier?.name || '—', supplier?.address, supplier?.email, supplier?.phone] },
-        { label: 'Deliver to', lines: [warehouseName || '—'] },
         {
           label: 'Details',
           plain: true,
@@ -417,28 +407,50 @@ export default function RfqDetailPage() {
         head: [['#', 'Product / variant', 'Qty', 'Suggested price', 'Est. total']],
         body: lines.map((line, index) => [
           String(index + 1),
-          variantNames[line.variant]?.display || 'Product unavailable',
-          Number(line.quantity || 0).toLocaleString(),
+          productName(line.variant),
+          `${Number(line.quantity || 0).toLocaleString()} ${unitOf(line.variant)}`.trim(),
           line.target_unit_cost == null ? '—' : formatMoney(line.target_unit_cost, currentCurrency, currencySymbol),
           line.target_unit_cost == null ? '—' : formatMoney(Number(line.target_unit_cost) * Number(line.quantity || 0), currentCurrency, currencySymbol),
         ]),
         foot: hasSuggested ? [['', '', '', 'Estimated total (before tax)', formatMoney(estimated, currentCurrency, currencySymbol)]] : undefined,
-        columnStyles: { 0: { cellWidth: 9 }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
+        columnStyles: { 0: { cellWidth: 9 }, 2: { halign: 'right', cellWidth: 24 }, 3: { halign: 'right', cellWidth: 32 }, 4: { halign: 'right', cellWidth: 32 } },
         didParseCell: (data) => {
+          // Suggested prices and the estimated total are only estimates: light grey italic,
+          // so the supplier can write a real price over them.
+          if (data.section === 'body' && [3, 4].includes(data.column.index)) {
+            data.cell.styles.textColor = [165, 165, 170]
+            data.cell.styles.fontStyle = 'italic'
+          }
+          if (data.section === 'foot' && data.column.index === 4) {
+            data.cell.styles.textColor = [150, 150, 155]
+            data.cell.styles.fontStyle = 'italic'
+          }
+          if (data.section === 'body') data.cell.styles.valign = 'top'
+          if (data.section === 'body' && data.column.index === 1) data.cell.styles.fontSize = 7.5
           if (data.section === 'head' && [2, 3, 4].includes(data.column.index)) data.cell.styles.halign = 'right'
           if (data.section === 'foot' && [3, 4].includes(data.column.index)) data.cell.styles.halign = 'right'
         },
       }))
 
+      let finalY = (doc.lastAutoTable?.finalY || y) + 5
+      if (hasSuggested) {
+        doc.setFont('helvetica', 'italic')
+        doc.setFontSize(8)
+        doc.setTextColor(110, 110, 115)
+        doc.text('Prices shown are estimates. Please write your quoted price over them or attach your own quotation.', 14, finalY)
+        doc.setFont('helvetica', 'normal')
+        doc.setTextColor(0, 0, 0)
+        finalY += 7
+      }
+
       // Line notes, when any line has one.
       const noted = lines.filter((line) => line.notes)
-      let finalY = (doc.lastAutoTable?.finalY || y) + 6
       if (noted.length > 0) {
         finalY = drawLabelledText(
           doc,
           finalY,
           'Line notes',
-          noted.map((line) => `${variantNames[line.variant]?.display || 'Product'}: ${line.notes}`).join('\n')
+          noted.map((line) => `${productName(line.variant, 'Product')}: ${line.notes}`).join('\n')
         )
       }
       finalY = drawLabelledText(doc, finalY, 'Notes', rfq.notes)
@@ -518,7 +530,6 @@ export default function RfqDetailPage() {
           <div><dt className="text-[10px] text-muted-foreground">Supplier</dt><dd className="mt-1 text-xs font-medium text-foreground">{supplier?.name || '—'}</dd></div>
           <div><dt className="text-[10px] text-muted-foreground">Reply by</dt><dd className="mt-1 text-xs font-medium text-foreground">{formatRfqDate(rfq.reply_by)}</dd></div>
           <div><dt className="text-[10px] text-muted-foreground">Needed by</dt><dd className="mt-1 text-xs font-medium text-foreground">{formatRfqDate(rfq.needed_by)}</dd></div>
-          <div><dt className="text-[10px] text-muted-foreground">Deliver to</dt><dd className="mt-1 text-xs font-medium text-foreground">{warehouseName || '—'}</dd></div>
           <div><dt className="text-[10px] text-muted-foreground">Currency</dt><dd className="mt-1 text-xs font-medium text-foreground">{currency || '—'}</dd></div>
           <div><dt className="text-[10px] text-muted-foreground">Created</dt><dd className="mt-1 text-xs font-medium text-foreground">{formatRfqDate(rfq.created_at)}</dd></div>
           {rfq.status === 'lost' && (
@@ -559,8 +570,8 @@ export default function RfqDetailPage() {
             <tbody className="divide-y divide-border">
               {lines.map((line) => (
                 <tr key={line.id}>
-                  <td className="px-3 py-2 text-foreground">{variantNames[line.variant]?.display || 'Loading product...'}</td>
-                  <td className="px-3 py-2 text-foreground">{Number(line.quantity || 0).toLocaleString()}</td>
+                  <td className="max-w-[320px] whitespace-normal break-words px-3 py-2 align-top text-[11px] font-medium uppercase text-foreground">{variantNames[line.variant] ? productName(line.variant) : 'Loading product...'}</td>
+                  <td className="px-3 py-2 align-top text-foreground">{Number(line.quantity || 0).toLocaleString()} <span className="text-[10px] text-muted-foreground">{unitOf(line.variant)}</span></td>
                   <td className="px-3 py-2 text-muted-foreground">{line.target_unit_cost == null ? '—' : formatCurrency(Number(line.target_unit_cost), currency)}</td>
                   <td className="px-3 py-2 text-muted-foreground">{line.notes || '—'}</td>
                   <td className="px-3 py-2">
@@ -632,7 +643,7 @@ export default function RfqDetailPage() {
             {lines.map((line) => (
               <div key={line.id} className="flex items-center gap-3 px-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[10px] text-muted-foreground">{variantNames[line.variant]?.display || 'Loading product...'}</p>
+                  <p className="whitespace-normal break-words text-[10px] font-medium uppercase text-muted-foreground">{variantNames[line.variant] ? productName(line.variant) : 'Loading product...'}</p>
                   <p className="text-[10px] text-muted-foreground">Qty {Number(line.quantity || 0).toLocaleString()}</p>
                 </div>
                 <div className="flex w-56 shrink-0 items-center gap-1.5">

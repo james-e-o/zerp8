@@ -11,8 +11,8 @@ export async function generateMetadata({ params }) {
   const module = getDocsModule(moduleSlug)
 
   return module
-    ? { title: `${module.title} Docs | ZERP-8`, description: module.summary }
-    : { title: "Docs | ZERP-8" }
+    ? { title: `${module.title} Docs | wipify`, description: module.summary }
+    : { title: "Docs | wipify" }
 }
 
 export default async function DocsModulePage({ params }) {

@@ -8,7 +8,7 @@ export const docsModules = [
   {
     slug: "concepts",
     title: "Concepts",
-    summary: "Understand the ideas and rules shared across ZERP-8.",
+    summary: "Understand the ideas and rules shared across wipify.",
     icon: "building",
   },
   {
@@ -70,7 +70,7 @@ const liveTopics = [
     summary: "Sign up, sign in, and keep your profile details up to date.",
     status: "live",
     sections: [
-      { heading: "What it is", body: "Your account is your personal sign-in for ZERP-8. It identifies you across the companies and branches you can access." },
+      { heading: "What it is", body: "Your account is your personal sign-in for wipify. It identifies you across the companies and branches you can access." },
       { heading: "Where to find it", body: "Use the public sign-up and sign-in pages. Your profile options are available from the user menu." },
       { heading: "Who can use it", body: "Anyone can create an account. You need an account to accept an invitation or use a workspace." },
       { heading: "How it works", steps: ["Create an account with your email and sign-in details.", "Sign in to open your user workspace.", "Use the profile menu to review your account details."] },
@@ -88,7 +88,7 @@ const liveTopics = [
       { heading: "What it is", body: "A company is the shared workspace for its branches, team, catalogue, and company-wide settings." },
       { heading: "Where to find it", body: "From your user workspace, choose Launch New Company. Existing companies appear in the company switcher." },
       { heading: "Who can use it", body: "A signed-in user can create a company. Company owners can manage company details and access." },
-      { heading: "How it works", steps: ["Open Launch New Company.", "Enter the company details and choose its default currency.", "Create the company. ZERP-8 creates a Head Office branch automatically."] },
+      { heading: "How it works", steps: ["Open Launch New Company.", "Enter the company details and choose its default currency.", "Create the company. wipify creates a Head Office branch automatically."] },
       { heading: "Rules and limits", items: ["The company default currency is used as the starting currency for company activity.", "The Head Office branch is created with the company and is not a separate company."] },
       { heading: "Related", related: ["getting-started/branches", "concepts/company-vs-branch", "concepts/currencies"] },
     ],
@@ -229,7 +229,7 @@ const liveTopics = [
     summary: "Compare the company default currency with branch currency.",
     status: "live",
     sections: [
-      { heading: "What it is", body: "ZERP-8 stores a default currency for the company and a currency for each branch." },
+      { heading: "What it is", body: "wipify stores a default currency for the company and a currency for each branch." },
       { heading: "Where to find it", body: "The company currency is set in company details. Branch currency is part of the branch profile." },
       { heading: "How it works", items: ["The company default currency is used for company-level defaults.", "Branch currency is used for branch-level work and is shown with relevant branch records."] },
       { heading: "Rules and limits", items: ["Choose the correct currency when setting up a company or branch.", "Changing a currency does not itself convert existing amounts."] },
@@ -1044,7 +1044,7 @@ const plannedTopicRows = [
   ["reference", "permissions-matrix", "Permissions matrix", "Compare modules and supported permission verbs."],
   ["reference", "statuses", "Status reference", "A quick table of document workflow statuses."],
   ["reference", "settings-index", "Settings index", "Find settings, their locations, and defaults."],
-  ["reference", "changelog", "Changelog", "Review dated changes to ZERP-8."],
+  ["reference", "changelog", "Changelog", "Review dated changes to wipify."],
   ["accounting", "budget-transfers-and-controls", "Budget transfers, departments, purchase commitments, and spending controls", "Moving budgets between accounts, department budgets, purchase commitments, and spending controls are planned."],
   ["accounting", "exchange-rate-methods", "Average and closing exchange rates", "Average and closing exchange rates for combined statements are planned."],
   ["accounting", "company-branch-reports", "Company reports for branch accounting areas", "Company-level pages for assets, cash and bank, payables, receivables, and taxation across branches are planned."],
@@ -1062,7 +1062,7 @@ const faqTopics = [
     sections: [
       { heading: "Getting started FAQs", faqs: [
         { question: "Is a company the same as a branch?", answer: "No. A company groups shared information and branches. Each branch has its own operational records." },
-        { question: "Does a new company get a Head Office branch?", answer: "Yes. ZERP-8 creates a Head Office branch when the company is created." },
+        { question: "Does a new company get a Head Office branch?", answer: "Yes. wipify creates a Head Office branch when the company is created." },
         { question: "Does accepting an invitation make every module available?", answer: "No. Account access, permissions, and the company's subscription determine what you can use." },
       ] },
     ],

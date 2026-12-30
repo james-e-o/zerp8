@@ -1,4 +1,4 @@
-// Shared PDF layout for every ZERP-8 document (RFQ, purchase order, and the ones to come).
+// Shared PDF layout for every wipify document (RFQ, purchase order, and the ones to come).
 //
 //   header (first page)   company name (+ logo beside it) and the branch's address / contact / tax ID / bank
 //                         on the left, document title + number on the right, then a coloured rule

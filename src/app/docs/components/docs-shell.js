@@ -200,9 +200,9 @@ export default function DocsShell({ children }) {
     <div className="h-svh scroll-smooth overflow-y-auto bg-[#f7f7f4] text-[#17192a]">
       <header className="sticky top-0 z-20 border-b border-[#17192a]/[0.08] bg-[#f7f7f4]/95 backdrop-blur-md">
         <div className="mx-auto flex h-[68px] w-[calc(100%-36px)] max-w-[1400px] items-center justify-between sm:w-[calc(100%-64px)]">
-          <Link href="/docs" aria-label="ZERP-8 documentation home" className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <Image src="/zerp8-logo.png" alt="" width={38} height={38} className="h-8 w-8 object-contain" />
-            <span>ZERP-8</span>
+          <Link href="/docs" aria-label="wipify documentation home" className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <Image src="/wiplee-logo.png" alt="" width={38} height={38} className="h-8 w-8 object-contain" />
+            <span>wipify</span>
             <span className="text-xs font-medium text-[#898c99]">Docs</span>
           </Link>
           <Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-[#565a6b] hover:text-[#5148e5]">

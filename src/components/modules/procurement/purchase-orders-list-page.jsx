@@ -18,6 +18,7 @@ const ORDER_STATUS_STYLES = {
   partially_received: 'bg-amber-100 text-amber-800',
   fully_received: 'bg-emerald-100 text-emerald-800',
   cancelled: 'bg-red-100 text-red-800',
+  closed: 'bg-gray-200 text-gray-700',
 }
 
 export function OrderStatusBadge({ status }) {
@@ -60,16 +61,37 @@ export default function PurchaseOrdersListPage({
       if (isDraftTab) {
         const { data, error } = await supabase
           .from('purchase_order_drafts')
-          .select('id, title, updated_at')
+          .select('id, title, updated_at, payload')
           .eq('branch', branchId)
           .order('updated_at', { ascending: false })
 
-        if (!cancelled) {
-          if (error) {
+        if (error) {
+          if (!cancelled) {
             setErrorMessage('Failed to load purchase order drafts.')
             toast.error('Failed to load purchase order drafts.')
+            setLoading(false)
           }
-          else setDrafts(data || [])
+          return
+        }
+
+        // Supplier names for the drafts that have one chosen.
+        const supplierIds = [...new Set((data || []).map((draft) => draft.payload?.supplierId).filter(Boolean))]
+        let supplierNames = {}
+        if (supplierIds.length > 0) {
+          const { data: supplierRows } = await supabase.from('suppliers').select('id, name').in('id', supplierIds)
+          supplierNames = Object.fromEntries((supplierRows || []).map((row) => [row.id, row.name]))
+        }
+
+        if (!cancelled) {
+          setDrafts((data || []).map((draft) => ({
+            ...draft,
+            supplierName: supplierNames[draft.payload?.supplierId] || '',
+            sourceNumber: draft.payload?.sourceRfqNumber || draft.payload?.duplicatedFromNumber || '',
+            total: (Array.isArray(draft.payload?.items) ? draft.payload.items : []).reduce(
+              (sum, item) => sum + Number(item.qty || 0) * Number(item.unitCost || 0),
+              0
+            ),
+          })))
           setLoading(false)
         }
         return
@@ -141,6 +163,9 @@ export default function PurchaseOrdersListPage({
             <thead className="bg-gray-50 text-xs font-medium text-gray-600">
               <tr>
                 <th className="px-3 py-2 text-left">Title</th>
+                <th className="px-3 py-2 text-left">Supplier</th>
+                <th className="px-3 py-2 text-right">Estimated total</th>
+                <th className="px-3 py-2 text-left">From</th>
                 <th className="px-3 py-2 text-left">Last saved</th>
               </tr>
             </thead>
@@ -159,7 +184,13 @@ export default function PurchaseOrdersListPage({
                   }}
                   className="cursor-pointer hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-core"
                 >
-                  <td className="px-3 py-2 font-medium text-gray-800">{draft.title || 'Untitled draft'}</td>
+                  <td className="px-3 py-2 font-medium text-gray-800">
+                    {draft.title || 'Untitled draft'}
+                    <span className="ml-2 rounded-sm bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">Draft</span>
+                  </td>
+                  <td className="px-3 py-2 text-gray-700">{draft.supplierName || '—'}</td>
+                  <td className="px-3 py-2 text-right text-gray-900">{draft.total > 0 ? money(draft.total) : '—'}</td>
+                  <td className="px-3 py-2 text-gray-700">{draft.sourceNumber || '—'}</td>
                   <td className="px-3 py-2 text-gray-700">{draft.updated_at ? new Date(draft.updated_at).toLocaleString() : '—'}</td>
                 </tr>
               ))}

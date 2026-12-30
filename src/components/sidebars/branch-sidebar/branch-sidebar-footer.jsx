@@ -15,12 +15,12 @@ export default function BranchSidebarFooter({ params, profile, branch, onAssista
         <SidebarMenuItem className="w-fit mb-1">
           <SidebarMenuButton
             type="button"
-            tooltip="Zerp-8 AI"
+            tooltip="wipify AI"
             onClick={onAssistantClick}
             className="sidebar-ai-trigger w-fit max-w-full cursor-pointer whitespace-nowrap bg-blue-50 hover:bg-blue-100 hover:text-blue-500 text-blue-500"
           >
             <Sparkles className="" />
-            <span className="ml-1 whitespace-nowrap font-Poppins text-sm font-medium">Zerp8 AI</span>
+            <span className="ml-1 whitespace-nowrap font-Poppins text-sm font-medium">wipify AI</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
 

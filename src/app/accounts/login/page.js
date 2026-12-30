@@ -103,11 +103,11 @@ function LoginForm() {
                   <a href="#" className="flex flex-col items-center gap-2 font-medium">
                     <div className="flex size-8 items-center justify-center rounded-md">
                       <div className="inline-flex pt-0 md:pt-0 size-8 justify-center">
-                        <Image className="w-7/8 scale-75 " src="/zerp8-logo.png" alt="ZERP-8" width={200} height={200} priority />
+                        <Image className="w-7/8 scale-75 " src="/wiplee-logo.png" alt="wipify" width={200} height={200} priority />
                       </div>
                     </div>
                   </a>
-                  <h1 className="text-xl text-army font-bold">Welcome back @Zerp-8.</h1>
+                  <h1 className="text-xl text-army font-bold">Welcome back to wipify.</h1>
                   <FieldDescription>
                     Don&apos;t have an account? <Link href="/accounts/signup">Sign up</Link>
                   </FieldDescription>

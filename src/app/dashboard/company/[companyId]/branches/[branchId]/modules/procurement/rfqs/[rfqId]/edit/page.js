@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { usePurchaseCatalog, useSuppliers } from '@/components/modules/procurement/purchase-catalog'
 import SupplierCreateSheet from '@/components/modules/procurement/supplier-create-sheet'
-import { useBranchWarehouses } from '@/components/modules/procurement/use-branch-warehouses'
 import RfqLineItemsTable from '@/components/modules/procurement/rfq-line-items-table'
 import { callRfqRpc, getRfqId } from '@/components/modules/procurement/rfq-utils'
 import supabase from '@/config/supabaseClient'
@@ -27,8 +26,6 @@ export default function EditRfqPage() {
   const [supplierId, setSupplierId] = useState('')
   // Branch currency only (company ruling): shown, not chosen.
   const [currency, setCurrency] = useState(currentBranch?.base_currency || '')
-  const [deliveryWarehouse, setDeliveryWarehouse] = useState('')
-  const { warehouses: branchWarehouses } = useBranchWarehouses(branchId)
   const [replyBy, setReplyBy] = useState('')
   const [neededBy, setNeededBy] = useState('')
   const [notes, setNotes] = useState('')
@@ -99,7 +96,6 @@ export default function EditRfqPage() {
 
         setRfqNumber(row.rfq_number || '')
         setName(row.name || '')
-        setDeliveryWarehouse(row.delivery_warehouse || '')
         setSupplierId(row.supplier || '')
         setCurrency(row.currency || currentBranch?.base_currency || '')
         setReplyBy(row.reply_by ? String(row.reply_by).slice(0, 10) : '')
@@ -165,7 +161,6 @@ export default function EditRfqPage() {
           name: name.trim() || null,
           supplier: supplierId || null,
           currency: currency || null,
-          delivery_warehouse: deliveryWarehouse || null,
           reply_by: replyBy || null,
           needed_by: neededBy || null,
           notes: notes || null,
@@ -257,19 +252,6 @@ export default function EditRfqPage() {
               </SelectContent>
             </Select>
           </label>
-          <label className="text-xs font-medium text-foreground">
-            Delivery warehouse
-            <select
-              value={deliveryWarehouse}
-              onChange={(event) => setDeliveryWarehouse(event.target.value)}
-              className="mt-1 h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-            >
-              <option value="">Not specified</option>
-              {branchWarehouses.map((warehouse) => (
-                <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>
-              ))}
-            </select>
-          </label>
           <div className="text-xs font-medium text-foreground">
             Currency
             <p className="mt-1 flex h-8 items-center rounded-md border border-input bg-muted px-2 text-xs text-muted-foreground">{currency || '—'}</p>
@@ -296,8 +278,6 @@ export default function EditRfqPage() {
               catalog={catalog}
               currency={currency}
               branchId={branchId}
-              warehouseId={deliveryWarehouse}
-              warehouseLabel={branchWarehouses.find((warehouse) => warehouse.id === deliveryWarehouse)?.name || 'this branch'}
             />
           )}
         </div>

@@ -64,10 +64,10 @@ export function DocsLandingPage() {
   return (
     <div>
       <div className="mb-7 max-w-2xl">
-        <p className="text-[10px] font-bold tracking-[0.13em] text-[#5148e5]">ZERP-8 / DOCUMENTATION</p>
+        <p className="text-[10px] font-bold tracking-[0.13em] text-[#5148e5]">wipify / DOCUMENTATION</p>
         <h1 className="mt-2 text-4xl font-medium tracking-[-0.06em]">Docs</h1>
         <p className="mt-3 text-sm leading-7 text-[#666b7d]">
-          Find your way around ZERP-8, from the first setup to everyday operations.
+          Find your way around wipify, from the first setup to everyday operations.
         </p>
       </div>
 
@@ -124,7 +124,7 @@ export function DocsModuleOverview({ moduleSlug }) {
   if (module.status === "planned") {
     return (
       <div>
-        <PageIntro eyebrow={`ZERP-8 / ${module.title.toUpperCase()}`} title={module.title} summary={module.summary} />
+        <PageIntro eyebrow={`wipify / ${module.title.toUpperCase()}`} title={module.title} summary={module.summary} />
         <section id="coming-soon" className="rounded-md border border-[#e7e6e7] bg-white p-5 sm:p-7">
           <StatusLabel status="planned" />
           <h2 className="mt-3 text-lg font-semibold">Coming soon</h2>
@@ -136,7 +136,7 @@ export function DocsModuleOverview({ moduleSlug }) {
 
   return (
     <div>
-      <PageIntro eyebrow={`ZERP-8 / ${module.title.toUpperCase()}`} title={module.title} summary={module.summary} status={module.status} />
+      <PageIntro eyebrow={`wipify / ${module.title.toUpperCase()}`} title={module.title} summary={module.summary} status={module.status} />
       <section id="topics">
         <h2 className="mb-3 text-lg font-semibold tracking-tight">{moduleSlug === "faq" ? "Browse answers" : "Topics"}</h2>
         {moduleSlug === "faq" && (

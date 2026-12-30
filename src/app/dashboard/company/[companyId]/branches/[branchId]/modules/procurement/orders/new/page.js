@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -68,6 +69,9 @@ export default function NewPurchaseOrderPage() {
   const [saving, setSaving] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [sourceRfqId, setSourceRfqId] = useState(initialFromRfqId || '')
+  const [duplicatedFrom, setDuplicatedFrom] = useState('')
+  const [discarding, setDiscarding] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [sourceRfqLoading, setSourceRfqLoading] = useState(Boolean(initialFromRfqId || draftParam))
   const [sourceRfqNumber, setSourceRfqNumber] = useState('')
   const [draftLoading, setDraftLoading] = useState(Boolean(draftParam))
@@ -298,6 +302,7 @@ export default function NewPurchaseOrderPage() {
       setDeliveryTouched(Boolean(payload.deliveryWarehouse))
       setSourceRfqId(payload.sourceRfqId || '')
       setSourceRfqNumber(payload.sourceRfqNumber || '')
+      setDuplicatedFrom(payload.duplicatedFromNumber || '')
       setManualRates(payload.manualRates && typeof payload.manualRates === 'object' ? payload.manualRates : {})
       setDraftId(data.id)
       setDraftLoading(false)
@@ -422,6 +427,34 @@ export default function NewPurchaseOrderPage() {
     return [...codes]
   }, [resolvedItems])
 
+  // Throws the draft away. Only drafts can be discarded; created orders are cancelled, not deleted.
+  const handleDiscardDraft = async () => {
+    if (!draftId) return
+    if (!confirmDiscard) {
+      setConfirmDiscard(true)
+      return
+    }
+    setDiscarding(true)
+    try {
+      const { data, error } = await supabase
+        .from('purchase_order_drafts')
+        .delete()
+        .eq('id', draftId)
+        .eq('branch', branchId)
+        .select('id')
+      if (error) throw error
+      if (!data || data.length === 0) throw new Error('The draft was not discarded. It may already be gone, or you may not have permission.')
+      toast.success('Draft discarded')
+      router.push(`${base}/draft`)
+    } catch (err) {
+      console.error('Error discarding purchase order draft:', err)
+      toast.error(err.message || 'Could not discard this draft.')
+      setConfirmDiscard(false)
+    } finally {
+      setDiscarding(false)
+    }
+  }
+
   const handleSaveDraft = async () => {
     setSubmitError('')
     if (!creator?.id) {
@@ -446,6 +479,7 @@ export default function NewPurchaseOrderPage() {
         manualRates,
         titleIsCustom,
         deliveryWarehouse,
+        duplicatedFromNumber: duplicatedFrom || '',
       }
 
       if (draftId) {
@@ -591,16 +625,52 @@ export default function NewPurchaseOrderPage() {
     <div className="flex h-full min-h-0 w-full max-w-none flex-col gap-3 overflow-hidden">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-sm font-bold tracking-tight text-foreground">New purchase order</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-sm font-bold tracking-tight text-foreground">{draftId ? 'Purchase order draft' : 'New purchase order'}</h1>
+            {draftId && <span className="rounded-sm bg-gray-200 px-2 py-0.5 text-[10px] font-medium text-gray-700">Draft</span>}
+          </div>
           <p className="text-xs text-muted-foreground">
             {orderNumber}
-            {sourceRfqNumber && <span className="ml-2">· From RFQ {sourceRfqNumber}</span>}
+            {sourceRfqNumber && (
+              <span className="ml-2">
+                · From{' '}
+                {sourceRfqId ? (
+                  <Link
+                    href={`/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/rfqs/${sourceRfqId}`}
+                    className="text-core hover:underline"
+                  >
+                    RFQ {sourceRfqNumber}
+                  </Link>
+                ) : `RFQ ${sourceRfqNumber}`}
+              </span>
+            )}
+            {duplicatedFrom && <span className="ml-2">· Copied from {duplicatedFrom}</span>}
           </p>
         </div>
-        <Button type="button" variant="outline" className="h-7 text-xs" onClick={() => router.back()}>
-          Cancel
-        </Button>
+        <div className="flex items-center gap-2">
+          {draftId && (
+            <Button
+              type="button"
+              variant="outline"
+              className={`h-7 text-xs ${confirmDiscard ? 'border-red-300 bg-red-50 text-red-700' : ''}`}
+              disabled={discarding || saving}
+              onClick={handleDiscardDraft}
+              onBlur={() => setConfirmDiscard(false)}
+            >
+              {discarding ? 'Discarding...' : confirmDiscard ? 'Click again to discard' : 'Discard draft'}
+            </Button>
+          )}
+          <Button type="button" variant="outline" className="h-7 text-xs" onClick={() => router.back()}>
+            Cancel
+          </Button>
+        </div>
       </div>
+
+      {draftId && (
+        <div className="shrink-0 rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          This order has not been created yet. Review it, then press &quot;Create purchase order&quot;. Until then nothing is ordered{sourceRfqNumber ? ' and the RFQ stays open' : ''}.
+        </div>
+      )}
 
       {submitError && <p className="text-xs text-red-600">{submitError}</p>}
 

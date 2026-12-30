@@ -15,13 +15,46 @@ import {
   useNotifications,
 } from '@/lib/notification-store'
 
+// A small "Connection" light for the whole app: green when the app can reach the server, red when not.
+// It replaces the old "connection lost" toast. The browser's own online/offline events update it at once.
+function ConnectionDot({ online }) {
+  const [browserOnline, setBrowserOnline] = useState(true)
+
+  useEffect(() => {
+    setBrowserOnline(typeof navigator === 'undefined' ? true : navigator.onLine)
+    const up = () => setBrowserOnline(true)
+    const down = () => setBrowserOnline(false)
+    window.addEventListener('online', up)
+    window.addEventListener('offline', down)
+    return () => {
+      window.removeEventListener('online', up)
+      window.removeEventListener('offline', down)
+    }
+  }, [])
+
+  const connected = browserOnline && online
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      aria-label={connected ? 'Connected' : 'No connection'}
+      className="mr-1 flex items-center gap-1.5 px-1 text-[10px] font-medium text-muted-foreground"
+    >
+      <span className="relative flex size-2">
+        {!connected && <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-60" />}
+        <span className={`relative inline-flex size-2 rounded-full ${connected ? 'bg-emerald-500' : 'bg-red-500'}`} />
+      </span>
+      <span className="hidden sm:inline">Connection</span>
+    </span>
+  )
+}
+
 // Put this next to the chat button in any header. The badge counts what needs the person:
 // things waiting for their decision plus unread notifications.
 export default function NotificationBell({ companyId }) {
   const hostId = useRef(null)
   if (!hostId.current) hostId.current = Math.random().toString(36).slice(2)
-  const { hosts, open, tab, items, hasMore, activities, unread } = useNotifications()
-  const [localOpen, setLocalOpen] = useState(false)
+  const { hosts, open, tab, items, hasMore, activities, unread, online } = useNotifications()
 
   useEffect(() => {
     if (!companyId) return
@@ -30,15 +63,11 @@ export default function NotificationBell({ companyId }) {
 
   const isHost = hosts[0] === hostId.current
   const badge = activities.length + unread
-  const popoverOpen = isHost ? open : localOpen
-  const handleOpenChange = (nextOpen) => {
-    if (isHost) setNotificationsOpen(nextOpen)
-    else setLocalOpen(nextOpen)
-  }
 
   return (
     <>
-      <Popover open={popoverOpen} onOpenChange={handleOpenChange}>
+      <ConnectionDot online={online} />
+      <Popover open={isHost ? open : undefined} onOpenChange={isHost ? setNotificationsOpen : undefined}>
         <PopoverTrigger asChild>
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Notifications" className="relative">
             <Bell className="size-4" />

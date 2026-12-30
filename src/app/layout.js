@@ -4,17 +4,17 @@ import ThemeProvider from "@/components/theme-provider"
 import { AuthProvider } from "@/components/AuthProvider"
 
 export const metadata = {
-  title: "ZERP-8 | Connected business operations",
+  title: "wipify | Connected business operations",
   description:
     "Connect products, purchasing, inventory, and sales in one business operations platform built for growing, multi-branch businesses.",
   icons: {
-    icon: "/zerp8-logo.png",
+    icon: "/wiplee-logo.png",
   },
   openGraph: {
-    title: "ZERP-8 | Connected business operations",
+    title: "wipify | Connected business operations",
     description:
       "Bring products, purchasing, inventory, and sales together in one platform.",
-    siteName: "ZERP-8",
+    siteName: "wipify",
     type: "website",
   },
 };

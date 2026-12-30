@@ -6,13 +6,13 @@ This document describes the current Branch AI interface implementation for revie
 
 ## Product Scope
 
-There is one assistant scope in this implementation: **the current branch**. The **Zerp8 AI** action is reachable from both the Branch sidebar footer and the shared Module sidebar footer. Both controls open the same assistant panel and the same branch-wide context; the Module sidebar does not create a module-specific assistant. The footer tooltip is currently `Zerp-8 AI`, while the panel heading and status copy still say `Branch AI`; align these labels as a follow-up if that distinction is not intentional.
+There is one assistant scope in this implementation: **the current branch**. The **wipify AI** action is reachable from both the Branch sidebar footer and the shared Module sidebar footer. Both controls open the same assistant panel and the same branch-wide context; the Module sidebar does not create a module-specific assistant. The panel heading and status copy still say `Branch AI`; align these labels as a follow-up if that distinction is not intentional.
 
 The panel covers the active branch content area, including module content, while leaving the active sidebar and its header visible. It therefore works independently of the current branch route.
 
 ## Current UI Behavior
 
-- The **Zerp8 AI** sidebar action toggles the panel open and closed from either sidebar. It is content-fit, with a blue-50 background and blue-500 text; its hover state uses blue-100.
+- The **wipify AI** sidebar action toggles the panel open and closed from either sidebar. It is content-fit, with a blue-50 background and blue-500 text; its hover state uses blue-100.
 - The panel identifies the current branch and labels its scope as the entire branch.
 - The panel reveals downward from the top, with opacity and position transitions, and animates out when closed.
 - The prompt composer is positioned directly below the panel header, above the suggestions and context content.
@@ -38,7 +38,7 @@ The panel covers the active branch content area, including module content, while
 - `src/components/sidebars/module-sidebar/module-sidebar.js`
   - Reads the shared branch toggle from context and passes it to the common Module sidebar footer.
 - `src/components/sidebars/module-sidebar/module-sidebar-footer.js`
-  - Renders the same Zerp8 AI action in Module sidebar footers across modules.
+  - Renders the same wipify AI action in Module sidebar footers across modules.
 - Module content shells mount `BranchAssistantOverlay` so a Module sidebar click displays the overlay over the active module content while preserving its header and sidebar:
   - `src/app/users/[u]/company/[companyId]/branches/[branchId]/modules/inventory/inventoryLayoutClient.jsx`
   - `src/app/users/[u]/company/[companyId]/branches/[branchId]/modules/invoices/invoicesLayoutClient.jsx`
@@ -65,7 +65,7 @@ The panel covers the active branch content area, including module content, while
 
 1. Should the panel be a content-area modal/overlay, or should it use a shared drawer/dialog primitive for focus trapping and inert background behavior?
 2. Should opening Branch AI from a Module sidebar close/collapse the Module sidebar on mobile, or should both remain visible?
-3. Should the visible `Zerp8 AI`, tooltip `Zerp-8 AI`, and panel title `Branch AI` use one consistent brand label?
+3. Should the visible `wipify AI` and panel title `Branch AI` use one consistent brand label?
 4. Is the branch-wide coverage statement accurate for every listed module and branch route?
 5. Should composer state persist if the panel is closed and reopened, or reset on close?
 6. What responsive behavior is preferred for the context rail and composer on narrow screens?

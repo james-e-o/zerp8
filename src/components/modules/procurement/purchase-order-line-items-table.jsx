@@ -542,7 +542,7 @@ export default function PurchaseOrderLineItemsTable({
 
 // Unit of measure comes from the catalog entry; shown read-only.
 const uomOf = (variant) =>
-  variant?.unit || variant?.uom || variant?.unitOfMeasure || variant?.unit_name || variant?.measurementUnit || ''
+  variant?.unitLabel || variant?.unit || variant?.uom || variant?.unitOfMeasure || variant?.unit_name || variant?.measurementUnit || ''
 
 function getCostPrice(variant) {
   return Number(variant?.cost_price ?? variant?.costPrice ?? 0)
