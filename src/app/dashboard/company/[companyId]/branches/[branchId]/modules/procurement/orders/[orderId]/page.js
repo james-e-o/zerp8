@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { useBranchCurrencySymbol } from '@/components/modules/sales/branch-currency'
 import {
   Sheet,
   SheetContent,
@@ -66,6 +67,8 @@ export default function PurchaseOrderDetailPage() {
   const router = useRouter()
   const { currentBranch } = useContext(BranchContext) || {}
   const money = useMoney()
+  const currencyCode = currentBranch?.base_currency || ''
+  const currencySymbol = useBranchCurrencySymbol(currencyCode)
   const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/orders`
 
   const [order, setOrder] = useState(null)
@@ -310,8 +313,6 @@ export default function PurchaseOrderDetailPage() {
   const handleExportPdf = async () => {
     if (!order) return
     try {
-      const currencyCode = currentBranch?.base_currency || ''
-
       // Who raised the order and where it is delivered - looked up here so the page's own query is unchanged.
       let createdBy = null
       let warehouseName = ''
@@ -348,7 +349,7 @@ export default function PurchaseOrderDetailPage() {
           lines: [
             `Issued: ${formatDate(order.created_at)}`,
             `Expected delivery: ${formatDate(order.expected_delivery_date)}`,
-            `Currency: ${currencyCode || '—'}`,
+            `Currency: ${currencySymbol || currencyCode || '—'}`,
             sourceRfq?.rfq_number ? `From RFQ: ${sourceRfq.rfq_number}` : null,
             context.preparedBy ? `Prepared by: ${context.preparedBy}` : null,
           ],
@@ -370,10 +371,10 @@ export default function PurchaseOrderDetailPage() {
           productName(item),
           item.sku || '—',
           `${Number(item.quantity_ordered || 0).toLocaleString()} ${item.unitLabel || ''}`.trim(),
-          formatMoney(item.unit_cost_snapshot),
-          formatMoney(item.line_total),
+          formatMoney(item.unit_cost_snapshot, currencyCode, currencySymbol),
+          formatMoney(item.line_total, currencyCode, currencySymbol),
         ]),
-        foot: [['', '', '', '', adjustments.length > 0 ? 'Ordered total' : 'Total (before tax)', formatMoney(total, currencyCode)]],
+        foot: [['', '', '', '', adjustments.length > 0 ? 'Ordered total' : 'Total (before tax)', formatMoney(total, currencyCode, currencySymbol)]],
         columnStyles: { 0: { cellWidth: 9 }, 2: { cellWidth: 26 }, 3: { halign: 'right', cellWidth: 24 }, 4: { halign: 'right', cellWidth: 28 }, 5: { halign: 'right', cellWidth: 30 } },
         didParseCell: (data) => {
           alignRight([3, 4, 5])(data)
@@ -393,12 +394,12 @@ export default function PurchaseOrderDetailPage() {
             `${productName(item)} (${ADJUSTMENT_LABELS[item.adjustment_kind] || 'Adjustment'})`,
             item.sku || '—',
             Number(item.quantity_ordered || 0).toLocaleString(),
-            formatMoney(item.unit_cost_snapshot),
-            formatMoney(item.line_total),
+            formatMoney(item.unit_cost_snapshot, currencyCode, currencySymbol),
+            formatMoney(item.line_total, currencyCode, currencySymbol),
           ]),
           foot: [
-            ['', '', '', '', 'Adjustments total', formatMoney(adjustmentsTotal, currencyCode)],
-            ['', '', '', '', 'Order total', formatMoney(total + adjustmentsTotal, currencyCode)],
+            ['', '', '', '', 'Adjustments total', formatMoney(adjustmentsTotal, currencyCode, currencySymbol)],
+            ['', '', '', '', 'Order total', formatMoney(total + adjustmentsTotal, currencyCode, currencySymbol)],
           ],
           columnStyles: { 0: { cellWidth: 9 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
           didParseCell: alignRight([3, 4, 5]),
@@ -545,7 +546,7 @@ export default function PurchaseOrderDetailPage() {
     return (
       <div className="space-y-4 p-4">
         <Link href={base}>
-          <Button type="button" variant="outline" size="sm" className="h-7 rounded-sm text-xs">
+          <Button type="button" variant="outline" size="sm" className="h-6 rounded-sm text-xs">
             <ArrowLeft className="mr-1.5 size-3.5" /> Back to orders
           </Button>
         </Link>
@@ -561,7 +562,7 @@ export default function PurchaseOrderDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Link href={base} className="print:hidden">
-            <Button type="button" variant="outline" size="sm" className="h-7 rounded-sm text-xs">
+            <Button type="button" variant="outline" size="sm" className="h-6 rounded-sm text-xs">
               <ArrowLeft className="mr-1.5 size-3.5" /> Back
             </Button>
           </Link>
@@ -584,7 +585,7 @@ export default function PurchaseOrderDetailPage() {
        
           {EDITABLE_STATUSES.includes(order.status) && (
             <Link href={`${base}/${order.id}/edit`}>
-              <Button type="button" variant="outline" size="sm" className="h-7 bg-core_light rounded-sm text-xs">
+              <Button type="button" variant="outline" size="sm" className="h-6 bg-core_light rounded-sm text-xs">
                 <Pencil className="mr-1.5 size-3" /> Edit
               </Button>
             </Link>
@@ -594,7 +595,7 @@ export default function PurchaseOrderDetailPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 rounded-sm text-xs"
+              className="h-6 rounded-sm text-xs"
               onClick={duplicateOrder}
               disabled={isDuplicating}
             >
@@ -606,7 +607,7 @@ export default function PurchaseOrderDetailPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 rounded-sm text-xs"
+              className="h-6 rounded-sm text-xs"
               disabled
               title="Fully received orders can't be cancelled. Use a purchase return."
             >
@@ -618,7 +619,7 @@ export default function PurchaseOrderDetailPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 rounded-sm text-xs border-red-200 text-red-700 hover:bg-red-50"
+              className="h-6 rounded-sm text-xs border-red-200 text-red-700 hover:bg-red-50"
               disabled={isCancelling}
               onClick={openCancelPanel}
             >
@@ -695,7 +696,7 @@ export default function PurchaseOrderDetailPage() {
             <Button
               type="button"
               size="sm"
-              className="h-7 bg-red-600 rounded-sm text-xs text-white hover:bg-red-700"
+              className="h-6 bg-red-600 rounded-sm text-xs text-white hover:bg-red-700"
               disabled={isCancelling || isChecking || !cancelCheck || cancelCheck.blockers.length > 0}
               onClick={handleCancelOrder}
             >
@@ -705,7 +706,7 @@ export default function PurchaseOrderDetailPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 rounded-sm text-xs"
+              className="h-6 rounded-sm text-xs"
               disabled={isCancelling}
               onClick={() => {
                 setShowCancelConfirm(false)
@@ -729,17 +730,26 @@ export default function PurchaseOrderDetailPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 rounded-sm text-xs"
+              className="h-6 rounded-sm text-xs"
               onClick={() => setPrintSheetOpen(true)}
             >
               <Printer className="mr-1.5 size-3" /> Print
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-6 rounded-sm text-xs"
+              onClick={handleExportPdf}
+            >
+              <FileDown className="mr-1.5 size-3" /> Download PDF
             </Button>
             {order.status !== 'cancelled' && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 rounded-sm text-xs"
+                className="h-6 rounded-sm text-xs"
                 onClick={() => setSendSheetOpen(true)}
               >
                 <Send className="mr-1.5 size-3" /> Send

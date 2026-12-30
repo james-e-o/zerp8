@@ -8,7 +8,11 @@ export const metadata = {
   description:
     "Connect products, purchasing, inventory, and sales in one business operations platform built for growing, multi-branch businesses.",
   icons: {
-    icon: "/wiplee-logo.png",
+    icon: {
+      url: "/wiplee-logo.svg",
+      type: "image/svg+xml",
+      sizes: "any",
+    },
   },
   openGraph: {
     title: "wipify | Connected business operations",

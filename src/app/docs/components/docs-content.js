@@ -13,7 +13,7 @@ import {
   ArrowRight,
   ArrowLeft,
 } from "lucide-react"
-import { docsModules, getAdjacentTopics, getDocsModule, getDocsTopic, getModuleTopics } from "@/lib/docs/registry"
+import { docsAreas, docsGuides, docsModules, getAdjacentTopics, getDocsModule, getDocsTopic, getModuleTopics } from "@/lib/docs/registry"
 
 const moduleIcons = {
   clipboard: ClipboardList,
@@ -60,6 +60,37 @@ function TopicCard({ topic }) {
   )
 }
 
+function DocsEntryCards({ entries }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {entries.map((entry) => {
+        const Icon = moduleIcons[entry.icon] || BookOpen
+        const planned = entry.status === "planned"
+        return (
+          <Link
+            key={entry.slug}
+            href={`/docs/${entry.slug}`}
+            className={`group rounded-md border border-[#e7e6e7] bg-white p-4 transition-colors hover:border-[#5148e5]/30 ${planned ? "opacity-65" : ""}`}
+          >
+            <div className="flex items-start gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded bg-violet-50 text-[#5148e5]">
+                <Icon size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold group-hover:text-[#5148e5]">{entry.title}</h3>
+                  <StatusLabel status={entry.status} />
+                </div>
+                <p className="mt-1 text-xs leading-5 text-[#666b7d]">{entry.summary}</p>
+              </div>
+            </div>
+          </Link>
+        )
+      })}
+    </div>
+  )
+}
+
 export function DocsLandingPage() {
   return (
     <div>
@@ -86,32 +117,17 @@ export function DocsLandingPage() {
 
       <section id="browse-modules">
         <h2 className="mb-3 text-lg font-semibold tracking-tight">Browse modules</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {docsModules.map((module) => {
-            const Icon = moduleIcons[module.icon] || BookOpen
-            const planned = module.status === "planned"
-            return (
-              <Link
-                key={module.slug}
-                href={`/docs/${module.slug}`}
-                className={`group rounded-md border border-[#e7e6e7] bg-white p-4 transition-colors hover:border-[#5148e5]/30 ${planned ? "opacity-65" : ""}`}
-              >
-                <div className="flex items-start gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded bg-violet-50 text-[#5148e5]">
-                    <Icon size={18} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold group-hover:text-[#5148e5]">{module.title}</h3>
-                      <StatusLabel status={module.status} />
-                    </div>
-                    <p className="mt-1 text-xs leading-5 text-[#666b7d]">{module.summary}</p>
-                  </div>
-                </div>
-              </Link>
-            )
-          })}
-        </div>
+        <DocsEntryCards entries={docsModules} />
+      </section>
+
+      <section id="browse-areas" className="mt-8">
+        <h2 className="mb-3 text-lg font-semibold tracking-tight">Browse areas</h2>
+        <DocsEntryCards entries={docsAreas} />
+      </section>
+
+      <section id="browse-guides" className="mt-8">
+        <h2 className="mb-3 text-lg font-semibold tracking-tight">Browse guides</h2>
+        <DocsEntryCards entries={docsGuides} />
       </section>
     </div>
   )
@@ -248,8 +264,8 @@ function DocsTopicSection({ topic, index, previous, next }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {section.table.rows.map((row) => (
-                          <tr key={row[0]} className="border-b border-[#eeedf0] last:border-0">
+                        {section.table.rows.map((row, rowIndex) => (
+                          <tr key={rowIndex} className="border-b border-[#eeedf0] last:border-0">
                             {row.map((cell, cellIndex) => (
                               <td key={`${row[0]}-${cellIndex}`} className="px-3 py-2.5 text-[#666b7d]">{cell}</td>
                             ))}

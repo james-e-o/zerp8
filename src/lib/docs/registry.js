@@ -1,17 +1,5 @@
 export const docsModules = [
   {
-    slug: "getting-started",
-    title: "Getting started",
-    summary: "Set up an account, company, branches, and team access.",
-    icon: "clipboard",
-  },
-  {
-    slug: "concepts",
-    title: "Concepts",
-    summary: "Understand the ideas and rules shared across wipify.",
-    icon: "building",
-  },
-  {
     slug: "products",
     title: "Products",
     summary: "Manage the shared catalogue, product details, and pricing.",
@@ -42,11 +30,20 @@ export const docsModules = [
     icon: "calculator",
     status: "beta",
   },
+]
+
+export const docsGuides = [
   {
-    slug: "administration",
-    title: "Administration",
-    summary: "Company settings, notifications, and system records.",
-    icon: "settings",
+    slug: "getting-started",
+    title: "Getting started",
+    summary: "Set up an account, company, branches, and team access.",
+    icon: "clipboard",
+  },
+  {
+    slug: "concepts",
+    title: "Concepts",
+    summary: "Understand the ideas and rules shared across wipify.",
+    icon: "building",
   },
   {
     slug: "reference",
@@ -59,6 +56,15 @@ export const docsModules = [
     title: "FAQ",
     summary: "Short answers to common questions, grouped by module.",
     icon: "help",
+  },
+]
+
+export const docsAreas = [
+  {
+    slug: "administration",
+    title: "Administration",
+    summary: "Set up your company, people and access.",
+    icon: "settings",
   },
 ]
 
@@ -75,7 +81,7 @@ const liveTopics = [
       { heading: "Who can use it", body: "Anyone can create an account. You need an account to accept an invitation or use a workspace." },
       { heading: "How it works", steps: ["Create an account with your email and sign-in details.", "Sign in to open your user workspace.", "Use the profile menu to review your account details."] },
       { heading: "Rules and limits", items: ["An account does not grant access to a company by itself.", "Company and branch access depends on an invitation or assigned permissions."] },
-      { heading: "Related", related: ["getting-started/company", "getting-started/staff", "getting-started/permissions"] },
+      { heading: "Related", related: ["getting-started/company", "administration/branch-access", "administration/permissions"] },
     ],
   },
   {
@@ -90,7 +96,7 @@ const liveTopics = [
       { heading: "Who can use it", body: "A signed-in user can create a company. Company owners can manage company details and access." },
       { heading: "How it works", steps: ["Open Launch New Company.", "Enter the company details and choose its default currency.", "Create the company. wipify creates a Head Office branch automatically."] },
       { heading: "Rules and limits", items: ["The company default currency is used as the starting currency for company activity.", "The Head Office branch is created with the company and is not a separate company."] },
-      { heading: "Related", related: ["getting-started/branches", "concepts/company-vs-branch", "concepts/currencies"] },
+      { heading: "Related", related: ["getting-started/branches", "administration/company-setup", "concepts/company-vs-branch", "concepts/currencies"] },
     ],
   },
   {
@@ -105,53 +111,7 @@ const liveTopics = [
       { heading: "Who can use it", body: "Company users with branch-management access can create or update branches." },
       { heading: "How it works", steps: ["Open the company and go to Branches.", "Create a branch or select an existing one.", "Update its name, address, tax ID, logo, or currency in the branch profile."] },
       { heading: "Rules and limits", items: ["Each branch belongs to one company.", "A branch uses its own currency setting for branch-level work."] },
-      { heading: "Related", related: ["getting-started/company", "getting-started/staff", "concepts/company-vs-branch", "concepts/currencies"] },
-    ],
-  },
-  {
-    module: "getting-started",
-    slug: "staff",
-    title: "Inviting staff",
-    summary: "Invite people, review onboarding, and assign branch access.",
-    status: "live",
-    sections: [
-      { heading: "What it is", body: "Staff invitations let a company bring people into its workspace and assign the branches they can work in." },
-      { heading: "Where to find it", body: "Open Staff from the company or branch sidebar." },
-      { heading: "Who can use it", body: "Users with staff-management access can invite people and manage their branch assignments." },
-      { heading: "How it works", steps: ["Send an invitation to the person's email address.", "The invitee accepts the invitation and completes the requested onboarding details.", "Review onboarding when required, then assign the person to the appropriate branches."] },
-      { heading: "Rules and limits", items: ["An invitation does not provide workspace access until it is accepted.", "Only assign a person to branches they need to use."] },
-      { heading: "Statuses", table: { columns: ["Status", "Meaning"], rows: [["Pending", "The invitation has been sent and is awaiting a response."], ["Accepted", "The invitee has accepted the invitation."], ["Onboarding review", "Submitted onboarding details are awaiting review."]] } },
-      { heading: "Related", related: ["getting-started/permissions", "concepts/company-vs-branch"] },
-    ],
-  },
-  {
-    module: "getting-started",
-    slug: "permissions",
-    title: "Permissions",
-    summary: "Learn the access levels and permission verbs used in the workspace.",
-    status: "live",
-    sections: [
-      { heading: "What it is", body: "Permissions define which company and branch resources a team member can use and which actions they can take." },
-      { heading: "Where to find it", body: "Company and branch access settings are managed from the relevant workspace's staff or permissions screens." },
-      { heading: "Who can use it", body: "Owners and users with permission-management access can assign access levels." },
-      { heading: "How it works", steps: ["Assign the user an access level for the relevant scope.", "Grant only the verbs needed for their work.", "Check both company and branch access when a user cannot open a screen or complete an action."] },
-      { heading: "Rules and limits", items: ["Common permission verbs include view, create, edit, delete, approve, and manage.", "Company-level and branch-level access combine; access at one scope does not automatically grant every action at the other.", "The company owner is exempt from ordinary permission restrictions."] },
-      { heading: "Related", related: ["getting-started/staff", "reference/permissions-matrix", "concepts/approvals"] },
-    ],
-  },
-  {
-    module: "getting-started",
-    slug: "subscriptions",
-    title: "Subscriptions",
-    summary: "See how plans, trials, and module access fit together.",
-    status: "live",
-    sections: [
-      { heading: "What it is", body: "A subscription determines which plan applies to a company and which modules that plan makes available." },
-      { heading: "Where to find it", body: "Open Subscriptions from the company sidebar." },
-      { heading: "Who can use it", body: "Company owners and users with subscription-management access can review subscription details." },
-      { heading: "How it works", steps: ["Review the available plan and trial information.", "Choose a plan for the company's needs.", "Open the module manager to see which modules are available under the plan."] },
-      { heading: "Rules and limits", items: ["Module availability depends on the company's plan.", "Trial length and plan features are shown in the subscription screens; check there for current details."] },
-      { heading: "Related", related: ["getting-started/company", "administration/company-settings"] },
+      { heading: "Related", related: ["getting-started/company", "administration/branch-setup", "administration/branch-access", "concepts/company-vs-branch", "concepts/currencies"] },
     ],
   },
   {
@@ -193,7 +153,7 @@ const liveTopics = [
       { heading: "Who can use it", body: "Users with the relevant approve permission can act on requests. The company owner is exempt from ordinary permission restrictions." },
       { heading: "How it works", steps: ["A user requests approval when an action requires it.", "An authorized approver reviews the request.", "The approval can be used once for the action it covers."] },
       { heading: "Rules and limits", items: ["An approval is one-time use; it does not grant ongoing access.", "Approval requirements depend on the action and its configured rules."] },
-      { heading: "Related", related: ["getting-started/permissions", "reference/permissions-matrix"] },
+      { heading: "Related", related: ["administration/permissions", "administration/approvals-and-levels", "reference/permissions-matrix"] },
     ],
   },
   {
@@ -281,6 +241,274 @@ const liveTopics = [
       { heading: "Rules and limits", items: ["One RFQ has one supplier.", "An Open RFQ becomes Lost when its reply-by date passes.", "Only Open RFQs can be converted to purchase orders.", "Converted and Cancelled RFQs are final; duplicate one to start a new draft."] },
       { heading: "Statuses", items: ["Draft: being prepared.", "Open: sent for a supplier quotation and awaiting a response.", "Lost: the reply-by date passed; it can be reopened.", "Converted: used to create a purchase order.", "Cancelled: closed with a reason."] },
       { heading: "Related", related: ["purchases/orders", "purchases/settings"] },
+    ],
+  },
+]
+
+const administrationTopics = [
+  {
+    module: "administration",
+    slug: "access-levels",
+    title: "Access levels",
+    summary: "Compare built-in access levels, the branches they can reach, and how they rank for approvals.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "The application uses a built-in, hard-coded system of access levels and permissions. Companies cannot create or edit access levels; each one provides default permissions and sets which branches a person can reach." },
+      { heading: "Access levels by rank", table: { columns: ["Level", "Access level", "Reach", "Typical work"], rows: [
+        ["5", "Admin Management; Admin Finance", "Company", "Admin Management: Manage company operations, staff, and settings. Admin Finance: Handle company-wide financial work."],
+        ["4", "Supervisor", "Company", "View, add, and update staff; approve workflows."],
+        ["3", "Branch Head; Branch Finance", "Branch", "Branch Head: Lead a branch. Branch Finance: Handle branch invoices, payments, and financial records."],
+        ["2", "Operator", "Branch", "Handle daily operational work."],
+        ["1", "Basic Staff", "Branch", "Use limited entry-level access."],
+      ] } },
+      { heading: "Rules", items: [
+        "The five access-level ranks and their default permissions are fixed by the application; a company cannot add or rename them.",
+        "Higher access-level numbers rank higher for approvals. Admin Management and Admin Finance share level 5; Branch Head and Branch Finance share level 3.",
+        "Company-level staff reach every branch. Branch-level staff reach their assigned branches.",
+        "The Owner is outside the built-in access levels and is allowed by permissions, but subscriptions can still make a branch read-only.",
+      ] },
+      { heading: "FAQs", faqs: [
+        { question: "Can I create a custom access level?", answer: "No. Access levels and their default permissions are built in and fixed; a company cannot create or rename them." },
+        { question: "Do Admin Finance and Admin Management have different approval ranks?", answer: "No. Both are level 5 and count as equals for approval rank." },
+        { question: "Are Branch Head and Branch Finance different approval ranks?", answer: "No. Both are level 3 and count as equals for approval rank." },
+      ] },
+      { heading: "Related", related: ["administration/permissions", "administration/branch-access", "administration/approvals-and-levels"] },
+    ],
+  },
+  {
+    module: "administration",
+    slug: "permissions",
+    title: "Permissions",
+    summary: "See what each access level can view, create, edit, delete, approve, and manage.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Permissions define which company or module information a person can use and which actions they can take. Each access level has defaults, and a person's own overrides replace those defaults." },
+      { heading: "Permission actions", table: { columns: ["Action", "What it allows"], rows: [
+        ["View", "See information or records."],
+        ["Create", "Add a new record."],
+        ["Edit", "Change an existing record."],
+        ["Delete", "Remove a record."],
+        ["Approve", "Decide an approval request."],
+        ["Manage", "Take all of the other actions on the same information."],
+      ] } },
+      { heading: "Default access by area", table: { columns: ["Area", "Basic Staff", "Operator", "Branch Finance", "Branch Head", "Supervisor", "Admin Finance", "Admin Management"], rows: [
+        ["Company information", "—", "—", "—", "—", "View", "View", "View"],
+        ["Staff information", "—", "—", "—", "—", "View", "View", "View"],
+        ["Accounting", "—", "—", "View, create, edit", "View, create, edit", "View, create, edit", "View, create, edit", "View, create, edit"],
+        ["Accounting assets", "—", "—", "View, create, edit", "View", "View, create", "View, create, edit", "View, create, edit"],
+        ["Accounting budgets", "—", "—", "View, create, edit", "View, approve", "View, approve", "View, create, edit, approve, manage", "View, create, edit, approve, manage"],
+        ["Company Accounting", "—", "—", "—", "—", "—", "View, create", "View, approve"],
+        ["Accounting periods", "—", "—", "View, create", "View, create, approve", "View, create, approve", "View, create, approve, manage", "View, create, approve, manage"],
+        ["Accounting reports", "—", "—", "View", "View", "View", "View, manage", "View, manage"],
+        ["Accounting settings", "—", "—", "View", "View", "View", "View, create, edit", "View, create, edit"],
+        ["Accounting taxation", "—", "—", "View, create, edit", "View", "View", "View, create, edit", "View, create, edit"],
+        ["Brands", "—", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete"],
+        ["Media", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete"],
+        ["Products", "—", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete"],
+        ["Purchase orders", "View", "View", "View, create, edit, delete, override currency", "View, create, edit, delete, override currency", "View, create, edit, delete, override currency", "View, create, edit, delete, override currency", "View, create, edit, delete, override currency"],
+        ["Purchase requests and RFQs", "View, create, override currency", "View, create, override currency", "View, create, edit, approve, override currency", "View, create, edit, delete, approve, override currency", "View, create, edit, delete, approve, override currency", "View, create, edit, approve, override currency", "View, create, edit, delete, approve, override currency"],
+        ["Sales price editing", "—", "—", "Create", "Create", "Create", "Create", "Create"],
+        ["Supplier payments", "—", "—", "View, create", "View", "View", "View, create, delete", "View"],
+        ["Suppliers", "—", "View", "View, create, edit", "View, create, edit", "View, create, edit, delete", "View, create, edit, delete", "View, create, edit, delete"],
+        ["Inventory, warehouses, and inventory settings", "—", "—", "—", "—", "—", "—", "—"],
+        ["Sales, invoices, point of sale, and customers", "—", "—", "—", "—", "—", "—", "—"],
+        ["Supplier bills and purchase settings", "—", "—", "—", "—", "—", "—", "—"],
+        ["Branch settings", "—", "—", "—", "—", "—", "—", "—"],
+      ] } },
+      { heading: "Rules", items: [
+        "An access level provides default permissions. A person's override can allow or deny an action instead; the override wins.",
+        "The Owner is not restricted by these permission defaults. Subscription limits can still apply.",
+        "Some areas may not be available to staff by default. Ask an administrator to review access when a menu or action is missing.",
+      ] },
+      { heading: "FAQs", faqs: [
+        { question: "Does an access level give access to every module?", answer: "No. Module access depends on its permissions and the company's subscription." },
+        { question: "Can a personal override differ from the level's default?", answer: "Yes. A per-person override replaces the default for that permission." },
+        { question: "What does Manage include?", answer: "Manage includes view, create, edit, delete, and approve for the same information." },
+      ] },
+      { heading: "Related", related: ["administration/access-levels", "administration/managing-permissions", "purchases/orders", "inventory/stock", "sales/orders", "accounting/accounting-overview", "reference/permissions-matrix"] },
+    ],
+  },
+  {
+    module: "administration",
+    slug: "how-access-is-decided",
+    title: "How access is decided",
+    summary: "Follow the checks that determine whether a person can complete an action.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Access depends on the person's account status, company membership, permission, branch reach, and the company's subscription for that module." },
+      { heading: "The access checks", table: { columns: ["Check", "If it does not pass"], rows: [
+        ["The person is signed in and belongs to the company as its Owner or active staff member.", "Access is denied."],
+        ["The staff member is active, not inactive or suspended.", "All access is denied."],
+        ["The person is the Owner.", "The Owner bypasses permission defaults and overrides; subscription limits still apply."],
+        ["A per-person override exists for this action.", "The override decides whether it is allowed."],
+        ["Otherwise, the person's access level allows this action.", "Access is denied when no default permission is granted."],
+        ["The person can reach the branch and the module is covered by the subscription.", "The module or branch is unavailable, or read-only."],
+      ] } },
+      { heading: "Rules", items: [
+        "An override takes precedence over an access level's default.",
+        "Manage on the same information includes the other permission actions.",
+        "A missing permission is denied; access is not granted automatically.",
+      ] },
+      { heading: "FAQs", faqs: [
+        { question: "What happens if no permission is set?", answer: "The action is denied unless the person is the Owner and the subscription allows it." },
+        { question: "Can the Owner write in a read-only branch?", answer: "No. Subscription restrictions also apply to the Owner." },
+      ] },
+      { heading: "Related", related: ["administration/permissions", "administration/branch-access", "administration/read-only-mode", "administration/what-people-see"] },
+    ],
+  },
+  {
+    module: "administration",
+    slug: "branch-access",
+    title: "Branch access",
+    summary: "Understand who can reach each branch and how staff branch access is shown.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "Company-level access reaches every branch. Branch-level access reaches only the branches assigned to that person." },
+      { heading: "How branch access works", items: [
+        "A staff member has a default branch and may also be assigned additional branches.",
+        "In the staff member's Permissions tab, review each branch's default status, any override, and whether access is allowed.",
+        "Some company-wide work, such as company settings and subscriptions, needs company-wide access as well as the relevant permission.",
+      ] },
+      { heading: "Inviting and assigning staff", steps: [
+        "Open Staff from the company or branch sidebar and send an invitation to the person's email.",
+        "The invitee accepts and completes the requested onboarding details.",
+        "Review onboarding when required, then assign the person to the branches they need.",
+      ] },
+      { heading: "Invitation statuses", table: { columns: ["Status", "What it means"], rows: [
+        ["Pending", "The invitation has been sent and is awaiting a response."],
+        ["Accepted", "The invitee has accepted the invitation."],
+        ["Onboarding review", "Submitted onboarding details are awaiting review."],
+      ] } },
+      { heading: "Rules", items: [
+        "An invitation does not give workspace access until it is accepted.",
+        "A staff member who opens a branch they cannot access is returned to the company page with the message “You don't have access to that branch”.",
+      ] },
+      { heading: "FAQs", faqs: [
+        { question: "Can branch-level staff use every branch?", answer: "No. They can use only their assigned branches." },
+        { question: "Does accepting an invitation make every module available?", answer: "No. Permissions and the company's subscription also determine what the person can use." },
+        { question: "Where can I check a person's branch access?", answer: "Open that staff member's Permissions tab and review the branch rows." },
+      ] },
+      { heading: "Related", related: ["administration/access-levels", "administration/managing-permissions", "administration/staff-onboarding", "administration/what-people-see", "concepts/company-vs-branch"] },
+    ],
+  },
+  {
+    module: "administration",
+    slug: "read-only-mode",
+    title: "Read-only mode",
+    summary: "Learn how subscriptions and branch coverage affect module access.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "A subscription controls which modules and branches a company can use. Even a person with the right permissions cannot make changes in a module that is read-only or unavailable." },
+      { heading: "Access states", table: { columns: ["State", "What you can do", "Why it happens"], rows: [
+        ["Full access", "Use the actions allowed by your permissions.", "The subscription is running or in its grace period, the module is in the plan, and the branch is covered."],
+        ["Read-only", "View and export records; create, edit, delete, and approve actions are refused.", "The subscription has ended and the grace period passed, or the branch or module is not covered."],
+        ["Unavailable", "The module is not available.", "The module is not included in the plan."],
+      ] } },
+      { heading: "Subscription and branch coverage", steps: [
+        "Open Subscriptions from the company sidebar to review plan and trial information.",
+        "Choose a plan for the company's needs, then check the module manager to see which modules are included.",
+        "Check whether the subscription covers the branch where you want to work.",
+      ] },
+      { heading: "Rules", items: [
+        "After a plan ends, full access continues for two days. After that, covered members can view and export records in read-only mode.",
+        "A plan may cover only some branches. Plans bought before branch coverage was introduced cover all branches.",
+        "A lock appears beside a read-only module in the sidebar, with one notice on the branch dashboard.",
+        "Read-only restrictions also apply to the Owner.",
+      ] },
+      { heading: "FAQs", faqs: [
+        { question: "How long is the grace period after a plan ends?", answer: "Full access continues for two days, then the module becomes read-only where it remains available." },
+        { question: "Can I still view records in read-only mode?", answer: "Yes. Viewing and exporting stay available; changes and approvals are refused." },
+        { question: "Can the Owner bypass read-only mode?", answer: "No. Subscription restrictions apply to the Owner too." },
+      ] },
+      { heading: "Related", related: ["administration/what-people-see", "administration/subscriptions", "accounting/closing-and-approvals", "purchases/orders", "inventory/stock"] },
+    ],
+  },
+  {
+    module: "administration",
+    slug: "managing-permissions",
+    title: "Managing permissions",
+    summary: "Review access-level defaults and per-person permission overrides in the staff Permissions tab.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "The staff Permissions tab lets an authorized person review a staff member's access level and adjust individual permissions." },
+      { heading: "Where permissions appear", items: [
+        "Core permissions cover company, branch, and staff administration.",
+        "Module permissions are grouped by module, such as Products, Sales, Purchases, Inventory, and Accounting.",
+        "A person's overrides are shown separately from the access level's defaults.",
+      ] },
+      { heading: "How to update permissions", steps: [
+        "Open the staff member's Permissions tab.",
+        "Choose Core or Modules, then choose a module when needed.",
+        "Switch editing on, review the permissions, and save the changes together.",
+      ] },
+      { heading: "Rules", items: [
+        "Create, edit, delete, approve, and manage each require View for the same information. The screen keeps these permissions together.",
+        "Suggestions to add related permissions are guidance; they do not change access by themselves.",
+        "Suspending a staff member denies all access without deleting their permission settings.",
+      ] },
+      { heading: "FAQs", faqs: [
+        { question: "Why can't I grant Create without View?", answer: "View is required for every action permission on the same information." },
+        { question: "Do suggested permissions change access automatically?", answer: "No. Suggestions are guidance; you choose what to save." },
+        { question: "What happens when I suspend a staff member?", answer: "They are denied access, while their permission settings remain in place." },
+      ] },
+      { heading: "Related", related: ["administration/permissions", "administration/access-levels", "administration/branch-access", "administration/approvals-and-levels"] },
+    ],
+  },
+  {
+    module: "administration",
+    slug: "approvals-and-levels",
+    title: "Approvals and access levels",
+    summary: "Understand who can approve a request and how access levels determine approval rank.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "An approval rule sets the lowest access level that can decide a request. The person also needs the relevant approve permission." },
+      { heading: "Approval ranks", table: { columns: ["Level", "Access levels"], rows: [
+        ["5", "Admin Management and Admin Finance"],
+        ["4", "Supervisor"],
+        ["3", "Branch Head and Branch Finance"],
+        ["2", "Operator"],
+        ["1", "Basic Staff"],
+      ] } },
+      { heading: "Rules", items: [
+        "A person whose access level is at least the required level can approve when they also have the relevant permission.",
+        "Delegates can be named to approve on another person's behalf.",
+        "The Owner can decide any approval. When the Owner decides, the named approvers are told.",
+        "A person cannot approve their own request where the rule forbids it. A notification does not grant permission; access is checked again when the person acts.",
+      ] },
+      { heading: "FAQs", faqs: [
+        { question: "Do Branch Head and Branch Finance count as equals?", answer: "Yes. Both are level 3, so either can meet the same minimum level when they have the permission." },
+        { question: "Does an approval notification grant permission?", answer: "No. Permission is checked again when the recipient acts." },
+        { question: "Can the Owner decide a request when other approvers are named?", answer: "Yes. The Owner can decide any approval, and the named approvers are notified." },
+      ] },
+      { heading: "Related", related: ["administration/access-levels", "administration/managing-permissions", "accounting/closing-and-approvals", "accounting/budgets"] },
+    ],
+  },
+  {
+    module: "administration",
+    slug: "what-people-see",
+    title: "What people see",
+    summary: "See how access affects menus, pages, actions, and read-only notices.",
+    status: "beta",
+    sections: [
+      { heading: "What it is", body: "The screens show the workspaces and actions available to a person. Menus, pages, and buttons follow their permissions, branch access, and subscription." },
+      { heading: "How the screens respond", items: [
+        "A module or company link appears only when the person can view something in that area.",
+        "Actions such as create, edit, delete, and approve appear only when the person has the matching permission.",
+        "A read-only module has a lock in the sidebar and one notice on the branch dashboard.",
+        "If a person opens a page they cannot use, they are returned to the nearest dashboard with a notice.",
+        "If a save is refused, a notice explains the problem.",
+      ] },
+      { heading: "Access notices", table: { columns: ["When", "Message"], rows: [
+        ["The person cannot access the branch.", "You don't have access to that branch"],
+        ["The person cannot access the page.", "You don't have access to that page"],
+        ["The module is not included in the company's plan.", "That module is not part of your company's plan"],
+      ] } },
+      { heading: "FAQs", faqs: [
+        { question: "Why is a module missing from my sidebar?", answer: "You may not have view access, or the module may not be included in the company's plan." },
+        { question: "Why was I sent back after opening a link?", answer: "You may not have permission for that page or access to the branch." },
+        { question: "Can I change records in a read-only module?", answer: "No. You can view and export, but changes and approvals are refused." },
+      ] },
+      { heading: "Related", related: ["administration/how-access-is-decided", "administration/branch-access", "administration/read-only-mode", "administration/managing-permissions"] },
     ],
   },
 ]
@@ -793,7 +1021,7 @@ const accountingTopics = [
         "Once every month in a range is closed, a user with permission can issue a numbered copy of the three statements.",
         "Issuing statements for a full closed accounting year records that year's statements.",
         "Issuing again creates a new version; earlier versions remain and are marked replaced.",
-        "By default, Admin finance and Admin manager can issue statements. The owner always can.",
+        "By default, Admin Finance and Admin Management can issue statements. The Owner always can.",
         "The accounting year's closing entry is left out of Profit or loss so the report shows the year's result.",
       ] },
       { heading: "Related", related: ["accounting/accounting-periods", "accounting/closing-and-approvals", "accounting/corrections-adjustments", "accounting/company-accounting"] },
@@ -852,8 +1080,8 @@ const accountingTopics = [
       ] },
       { heading: "Approvals", items: [
         "By default, closing or changing a period and closing a year require approval. A company setting can switch this off.",
-        "Branch finance can request; the branch head or above approves. Admin finance can act directly by default, and the owner always can.",
-        "Changes to the year start, go-live date, and approval rules also follow approval rules. Company-level approval is by Admin manager or the owner.",
+        "Branch Finance can request; an access level of 3 or higher and the required permission are needed to approve. Admin Finance can act directly by default, and the Owner always can.",
+        "Changes to the year start, go-live date, and approval rules also follow approval rules. Company-level approval requires Admin Management access (level 5) or the Owner.",
         "Pending requests appear on the relevant pages. Each change records who requested and approved it and when.",
       ] },
       { heading: "Related", related: ["accounting/accounting-periods", "accounting/financial-reports", "accounting/corrections-adjustments", "accounting/accounting-permissions"] },
@@ -956,12 +1184,12 @@ const accountingTopics = [
     module: "accounting",
     slug: "accounting-permissions",
     title: "Who can do what",
-    summary: "Compare default Accounting access and approval responsibilities by role.",
+    summary: "Compare default Accounting permissions and approval access by access level.",
     status: "beta",
     sections: [
-      { heading: "What it is", body: "Accounting access is set by role, and each person's access can be adjusted. The table shows default permissions." },
+      { heading: "What it is", body: "Accounting access is determined by built-in access levels and their default permissions. A person's permission overrides can adjust that access. The table shows default permissions." },
       { heading: "Default permissions", table: {
-        columns: ["Area", "Branch finance", "Branch head", "Supervisor", "Admin finance", "Admin manager"],
+        columns: ["Area", "Branch Finance", "Branch Head", "Supervisor", "Admin Finance", "Admin Management"],
         rows: [
           ["Journals, bank, income and expenses", "View, create, edit", "View, create, edit", "View, create, edit", "View, create, edit", "View, create, edit"],
           ["Fixed assets", "View, create, edit", "View", "View, create", "View, create, edit", "View, create, edit"],
@@ -978,9 +1206,9 @@ const accountingTopics = [
         "Company Accounting also requires company-wide access.",
         "People who can act directly do not need approval. Every action is recorded.",
       ] },
-      { heading: "Related", related: ["getting-started/permissions", "accounting/closing-and-approvals", "accounting/budgets", "accounting/company-accounting"] },
+      { heading: "Related", related: ["administration/permissions", "accounting/closing-and-approvals", "accounting/budgets", "accounting/company-accounting"] },
       { heading: "FAQs", faqs: [
-        { question: "Can a person act without approval?", answer: "Yes, when their role allows them to act directly. The action is still recorded." },
+        { question: "Can a person act without approval?", answer: "Yes, when their access level grants permission to act directly. The action is still recorded." },
         { question: "What is needed to open Company Accounting?", answer: "Company-wide access and company accounting permission." },
       ] },
     ],
@@ -1036,6 +1264,11 @@ const plannedTopicRows = [
   ["sales", "discounts-and-margin", "Discounts and margin", "Review discount limits, minimum margin, and overrides."],
   ["sales", "promotions", "Promotions", "Promotion tools are planned.", "planned"],
   ["sales", "settings", "Sales settings", "General, documents, delivery, discounts, returns, and POS."],
+  ["administration", "staff", "Staff", "Learn how staff members and their access levels are managed.", "planned"],
+  ["administration", "staff-onboarding", "Staff onboarding", "Prepare staff invitations and onboarding.", "planned"],
+  ["administration", "company-setup", "Company setup", "Set up company details and shared defaults.", "planned"],
+  ["administration", "branch-setup", "Branch setup", "Create branches and set their operating details.", "planned"],
+  ["administration", "subscriptions", "Subscriptions", "Review plans and module availability for your company.", "planned"],
   ["administration", "company-settings", "Company settings", "Review company profile and shared defaults."],
   ["administration", "number-formats", "Number formats", "Configure supported document number sequences."],
   ["administration", "document-templates", "Document templates", "Document templates are planned.", "planned"],
@@ -1095,6 +1328,7 @@ const faqTopicRows = [
 
 export const docsRegistry = [
   ...liveTopics,
+  ...administrationTopics,
   ...accountingTopics,
   ...plannedTopicRows.map(([module, slug, title, summary, status = "planned"]) => ({
     module,
@@ -1117,6 +1351,8 @@ export const docsRegistry = [
 
 export function getDocsModule(slug) {
   return docsModules.find((module) => module.slug === slug)
+    || docsAreas.find((area) => area.slug === slug)
+    || docsGuides.find((guide) => guide.slug === slug)
 }
 
 export function getDocsTopic(moduleSlug, topicSlug) {

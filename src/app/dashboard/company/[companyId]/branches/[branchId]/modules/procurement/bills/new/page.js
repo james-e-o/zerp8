@@ -1171,7 +1171,7 @@ export default function BillForm() {
                 hidden (only the name row and thumbnails below are shown). */}
             <div className="relative lg:min-h-0 lg:flex-1">
               {!hasAttachments ? (
-                <label className="flex h-32 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50/60 px-4 text-center hover:bg-gray-50 sm:h-40 lg:absolute lg:inset-y-0 lg:left-0 lg:h-auto lg:aspect-[210/330] lg:w-auto lg:max-w-full">
+                <label className="flex h-32 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 bg-muted/40 px-4 text-center hover:bg-gray-50 sm:h-40 lg:absolute lg:inset-y-0 lg:left-0 lg:h-auto lg:aspect-[210/330] lg:w-auto lg:max-w-full">
                   <Upload className="h-5 w-5 text-gray-400" />
                   <span className="text-xs text-gray-600">
                     Click to upload one or more files (images, PDF or Word)
@@ -1299,7 +1299,7 @@ export default function BillForm() {
               items, then subtotal/tax/total and notes at the end. */}
           <section className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             {purchaseOrderId && (
-              <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-4">
+              <div className="rounded-lg border border-gray-200 bg-muted/40 p-4">
                 <h2 className="text-xs font-semibold text-gray-800">This Purchase Order's balance</h2>
                 {balanceLoading || !balance ? (
                   <p className="mt-2 text-xs text-gray-400">Loading balance...</p>
@@ -1670,7 +1670,7 @@ export default function BillForm() {
 
             <div
               ref={totalsRef}
-              className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3 sm:grid-cols-3 sm:items-end sm:gap-4"
+              className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-muted/40 p-3 sm:grid-cols-3 sm:items-end sm:gap-4"
             >
               <div>
                 <p className="text-xs font-medium text-gray-700">Subtotal (from selected line items)</p>
@@ -1718,7 +1718,7 @@ export default function BillForm() {
               <div
                 className={`rounded-lg border p-3 text-xs ${
                   payableTotal <= 0
-                    ? 'border-gray-200 bg-gray-50/60'
+                    ? 'border-gray-200 bg-muted/40'
                     : useAdvance && leftToPay <= 0.005
                       ? 'border-emerald-200 bg-emerald-50'
                       : useAdvance && advanceCovered > 0

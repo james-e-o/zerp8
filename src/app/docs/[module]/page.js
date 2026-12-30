@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation"
 import { DocsModuleOverview } from "../components/docs-content"
-import { docsModules, getDocsModule } from "@/lib/docs/registry"
+import { docsAreas, docsGuides, docsModules, getDocsModule } from "@/lib/docs/registry"
 
 export function generateStaticParams() {
-  return docsModules.map(({ slug }) => ({ module: slug }))
+  return [...docsModules, ...docsAreas, ...docsGuides].map(({ slug }) => ({ module: slug }))
 }
 
 export async function generateMetadata({ params }) {

@@ -18,7 +18,7 @@ import {
   ShoppingCart,
   Store,
 } from "lucide-react"
-import { docsModules, getDocsModule, getModuleTopics } from "@/lib/docs/registry"
+import { docsAreas, docsGuides, docsModules, getDocsModule, getModuleTopics } from "@/lib/docs/registry"
 
 const moduleIcons = {
   clipboard: ClipboardList,
@@ -40,6 +40,8 @@ function getOnPageHeadings(pathname) {
     return [
       { heading: "Start here", id: "start-here" },
       { heading: "Browse modules", id: "browse-modules" },
+      { heading: "Browse areas", id: "browse-areas" },
+      { heading: "Browse guides", id: "browse-guides" },
     ]
   }
 
@@ -66,14 +68,59 @@ function SidebarLink({ href, active, planned, children }) {
   )
 }
 
+function SidebarEntries({ entries, currentSection, activeTopic, search }) {
+  return entries.map((entry) => {
+    const Icon = moduleIcons[entry.icon] || BookOpen
+    const topics = getModuleTopics(entry.slug)
+    const entryMatches = `${entry.title} ${entry.summary}`.toLowerCase().includes(search)
+    const visibleTopics = search && !entryMatches
+      ? topics.filter((topic) => `${topic.title} ${topic.summary}`.toLowerCase().includes(search))
+      : topics
+
+    return (
+      <details key={entry.slug} open={search ? true : currentSection === entry.slug} className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-2 rounded px-2.5 py-2 text-xs font-semibold text-[#343648] hover:bg-[#f7f7f4] [&::-webkit-details-marker]:hidden">
+          <Icon size={14} className="shrink-0 text-[#5148e5]" />
+          <span className="min-w-0 flex-1 truncate">{entry.title}</span>
+          {entry.status && entry.status !== "live" && (
+            <span className={`text-[9px] font-medium ${entry.status === "planned" ? "text-[#898c99]" : "text-[#5148e5]"}`}>
+              {entry.status.toUpperCase()}
+            </span>
+          )}
+          <span aria-hidden="true" className="text-[10px] text-[#898c99] transition-transform group-open:rotate-90">›</span>
+        </summary>
+        <div className="ml-3 border-l border-[#e7e6e7] pl-2">
+          <SidebarLink
+            href={`/docs/${entry.slug}`}
+            active={currentSection === entry.slug && !activeTopic}
+            planned={entry.status === "planned"}
+          >
+            Overview
+          </SidebarLink>
+          {visibleTopics.map((topic) => (
+            <SidebarLink
+              key={topic.slug}
+              href={`/docs/${entry.slug}#${topic.slug}`}
+              active={currentSection === entry.slug && activeTopic === topic.slug}
+              planned={topic.status === "planned"}
+            >
+              {topic.title}
+            </SidebarLink>
+          ))}
+        </div>
+      </details>
+    )
+  })
+}
+
 function DocsSidebar({ pathname }) {
   const [query, setQuery] = useState("")
   const [activeTopic, setActiveTopic] = useState("")
   const search = query.trim().toLowerCase()
-  const [, , currentModule] = pathname.split("/")
+  const [, , currentSection] = pathname.split("/")
 
   useEffect(() => {
-    if (!currentModule) {
+    if (!currentSection) {
       setActiveTopic("")
       return
     }
@@ -98,14 +145,17 @@ function DocsSidebar({ pathname }) {
       window.removeEventListener("hashchange", updateHash)
       observer.disconnect()
     }
-  }, [currentModule, pathname])
+  }, [currentSection, pathname])
 
-  const filteredModules = docsModules.filter((module) => {
-    const topics = getModuleTopics(module.slug)
+  const filterEntries = (entries) => entries.filter((entry) => {
+    const topics = getModuleTopics(entry.slug)
     return !search
-      || `${module.title} ${module.summary}`.toLowerCase().includes(search)
+      || `${entry.title} ${entry.summary}`.toLowerCase().includes(search)
       || topics.some((topic) => `${topic.title} ${topic.summary}`.toLowerCase().includes(search))
   })
+  const filteredModules = filterEntries(docsModules)
+  const filteredAreas = filterEntries(docsAreas)
+  const filteredGuides = filterEntries(docsGuides)
 
   return (
     <nav aria-label="Documentation navigation" className="h-fit rounded-md border border-[#e7e6e7] bg-white p-3 md:sticky md:top-24">
@@ -123,49 +173,25 @@ function DocsSidebar({ pathname }) {
 
       <SidebarLink href="/docs" active={pathname === "/docs"}>Documentation home</SidebarLink>
       <div className="mt-2 space-y-1">
-        {filteredModules.map((module) => {
-          const Icon = moduleIcons[module.icon] || BookOpen
-          const moduleTopics = getModuleTopics(module.slug)
-          const moduleMatches = search && `${module.title} ${module.summary}`.toLowerCase().includes(search)
-          const topics = search && !moduleMatches
-            ? moduleTopics.filter((topic) => `${topic.title} ${topic.summary}`.toLowerCase().includes(search))
-            : moduleTopics
-
-          return (
-            <details key={module.slug} open={search ? true : currentModule === module.slug} className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-2 rounded px-2.5 py-2 text-xs font-semibold text-[#343648] hover:bg-[#f7f7f4] [&::-webkit-details-marker]:hidden">
-                <Icon size={14} className="shrink-0 text-[#5148e5]" />
-                <span className="min-w-0 flex-1 truncate">{module.title}</span>
-                {module.status && module.status !== "live" && (
-                  <span className={`text-[9px] font-medium ${module.status === "planned" ? "text-[#898c99]" : "text-[#5148e5]"}`}>
-                    {module.status.toUpperCase()}
-                  </span>
-                )}
-                <span aria-hidden="true" className="text-[10px] text-[#898c99] transition-transform group-open:rotate-90">›</span>
-              </summary>
-              <div className="ml-3 border-l border-[#e7e6e7] pl-2">
-                <SidebarLink
-                  href={`/docs/${module.slug}`}
-                  active={currentModule === module.slug && !activeTopic}
-                  planned={module.status === "planned"}
-                >
-                  Overview
-                </SidebarLink>
-                {topics.map((topic) => (
-                  <SidebarLink
-                    key={topic.slug}
-                    href={`/docs/${module.slug}#${topic.slug}`}
-                    active={currentModule === module.slug && activeTopic === topic.slug}
-                    planned={topic.status === "planned"}
-                  >
-                    {topic.title}
-                  </SidebarLink>
-                ))}
-              </div>
-            </details>
-          )
-        })}
-        {filteredModules.length === 0 && (
+        {filteredModules.length > 0 && (
+          <>
+            <p className="px-2.5 pt-2 text-[9px] font-bold uppercase tracking-[0.1em] text-[#898c99]">Modules</p>
+            <SidebarEntries entries={filteredModules} currentSection={currentSection} activeTopic={activeTopic} search={search} />
+          </>
+        )}
+        {filteredAreas.length > 0 && (
+          <>
+            <p className="px-2.5 pt-3 text-[9px] font-bold uppercase tracking-[0.1em] text-[#898c99]">Areas</p>
+            <SidebarEntries entries={filteredAreas} currentSection={currentSection} activeTopic={activeTopic} search={search} />
+          </>
+        )}
+        {filteredGuides.length > 0 && (
+          <>
+            <p className="px-2.5 pt-3 text-[9px] font-bold uppercase tracking-[0.1em] text-[#898c99]">Guides</p>
+            <SidebarEntries entries={filteredGuides} currentSection={currentSection} activeTopic={activeTopic} search={search} />
+          </>
+        )}
+        {filteredModules.length === 0 && filteredAreas.length === 0 && filteredGuides.length === 0 && (
           <p className="px-2.5 py-3 text-xs text-[#898c99]">No matching guides.</p>
         )}
       </div>

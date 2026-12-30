@@ -63,13 +63,9 @@ export default function ForgotPasswordPage() {
             <form onSubmit={Submit}>
               <FieldGroup>
                 <div className="flex flex-col items-center gap-2 text-center">
-                  <a href="#" className="flex flex-col items-center gap-2 font-medium">
-                    <div className="flex size-8 items-center justify-center rounded-md">
-                      <div className="inline-flex pt-0 md:pt-0 size-8 justify-center">
-                        <Image className="w-7/8 scale-75 " src="/wiplee-logo.png" alt="wipify" width={200} height={200} priority />
-                      </div>
-                    </div>
-                  </a>
+                  <Link href="/" aria-label="wipify home" className="inline-flex items-center">
+                    <Image src="/wiplee-logo.png" alt="" width={38} height={38} priority className="h-8 w-8 object-contain" />
+                  </Link>
                   <h1 className="text-xl text-alt font-bold">Forgot Your Password?</h1>
                   <FieldDescription>
                     Enter your email to receive a password reset link

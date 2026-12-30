@@ -8,6 +8,7 @@ import {
   Check,
   ChevronRight,
   ClipboardCheck,
+  CircleDollarSign,
   PackageCheck,
   PackagePlus,
   ShoppingCart,
@@ -19,9 +20,9 @@ import ThemeToggle from '@/components/theme-toggle'
 const workflow = [
   { number: '01', label: 'Products', detail: 'A shared catalogue', icon: Boxes },
   { number: '02', label: 'Purchasing', detail: 'Requests and orders', icon: ShoppingCart },
-  { number: '03', label: 'Receiving', detail: 'Inspect what arrives', icon: PackageCheck },
-  { number: '04', label: 'Inventory', detail: 'Know what is on hand', icon: Waypoints },
-  { number: '05', label: 'Sales', detail: 'Fulfil with confidence', icon: Store },
+  { number: '03', label: 'Inventory', detail: 'Know what is on hand', icon: Waypoints },
+  { number: '04', label: 'Sales', detail: 'Fulfil with confidence', icon: Store },
+  { number: '05', label: 'Accounting', detail: 'Connect financial records', icon: CircleDollarSign },
 ]
 
 const products = [
@@ -71,7 +72,7 @@ function ProductPreview() {
             </div>
           </div>
         </div>
-        <div className="mt-3 flex justify-between text-[8px] text-[#989aa5]"><span>Illustrative interface</span><span>Products · Purchasing · Inventory · Sales</span></div>
+        <div className="mt-3 flex justify-between text-[8px] text-[#989aa5]"><span>Illustrative interface</span><span>Products · Purchasing · Inventory · Sales · Accounting</span></div>
       </div>
     </div>
   )
@@ -123,6 +124,18 @@ function FeatureVisual({ type }) {
       </div>
     )
   }
+  if (type === 'accounting') {
+    return (
+      <div aria-label="Illustrative connected accounting activity" className="min-w-0 rounded-md border border-white/10 bg-[#24263b] p-4 sm:p-5">
+        <div className="flex justify-between text-[8px] font-bold tracking-widest text-[#c7c7d4]"><span>ACCOUNTING OVERVIEW</span><span className="font-normal tracking-normal text-[#a4a5b6]">Connected activity</span></div>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <div className="rounded border border-white/10 bg-[#2c2e45] p-3"><span className="text-[8px] text-[#a4a5b6]">PURCHASES</span><p className="mb-0 mt-2 text-[10px] font-semibold text-[#e5e5ee]">Supplier activity</p><p className="mb-0 mt-1 text-[8px] text-[#aeb0bf]">Ready to review</p></div>
+          <div className="rounded border border-white/10 bg-[#2c2e45] p-3"><span className="text-[8px] text-[#a4a5b6]">SALES</span><p className="mb-0 mt-2 text-[10px] font-semibold text-[#e5e5ee]">Order activity</p><p className="mb-0 mt-1 text-[8px] text-[#aeb0bf]">Records connected</p></div>
+        </div>
+        <div className="mt-3 flex min-h-10 items-center gap-2 rounded border border-white/10 bg-[#2c2e45] px-3 text-[9px] text-[#c0c1ce]"><CircleDollarSign size={17} className="text-[#aaa4ff]" /><span>Financial records alongside daily operations</span></div>
+      </div>
+    )
+  }
   return (
     <div aria-label="Illustrative order fulfilment status" className="min-w-0 rounded-md border border-[#e9e9ed] bg-[#fbfbfd] p-4">
       <div className="flex justify-between text-[8px] font-bold tracking-widest text-[#898c99]"><span>ORDER FULFILMENT</span><span className="font-normal tracking-normal">Illustrative workflow</span></div>
@@ -163,7 +176,7 @@ export default function Home() {
             <div className="max-w-[520px]">
               <p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.13em] text-[#5148e5]"><span className="size-1.5 rounded-full bg-[#5148e5]" /> BUSINESS OPERATIONS, CONNECTED</p>
               <h1 className="my-5 text-[clamp(46px,8vw,75px)] font-medium leading-[0.99] tracking-[-0.075em]">Run your business from <span className="text-[#5148e5]">one connected system.</span></h1>
-              <p className="max-w-[470px] text-sm leading-7 text-[#666b7d] sm:text-[15px]">Bring products, purchasing, inventory, and sales together in one platform designed to help your business stay organized as it grows across branches.</p>
+              <p className="max-w-[470px] text-sm leading-7 text-[#666b7d] sm:text-[15px]">Bring products, purchasing, inventory, sales, and accounting together in one platform designed to help your business stay organized as it grows across branches.</p>
               <div className="mt-7 flex flex-wrap items-center gap-5">
                 <Link className="inline-flex min-h-12 items-center gap-2.5 rounded-md bg-[#5148e5] px-5 text-[13px] font-semibold text-white transition hover:-translate-y-px hover:bg-[#4038cc]" href="/accounts/signup">Get started <ArrowRight size={16} /></Link>
                 <a className="inline-flex items-center gap-2.5 text-[13px] font-semibold hover:text-[#5148e5]" href="#solutions">Explore the platform <ArrowDownRight size={16} /></a>
@@ -173,13 +186,13 @@ export default function Home() {
             <ProductPreview />
           </div>
           <div className="mx-auto flex h-[51px] max-w-[1240px] items-center gap-2 border-t border-[#e7e7e2] text-[7px] font-semibold tracking-wide text-[#7d8090] sm:gap-4 sm:text-[9px]">
-            <span className="text-[#5148e5]">01</span><span>PRODUCTS</span><i className="size-1 rounded-full bg-[#c8c8d0]" /><span>PURCHASING</span><i className="size-1 rounded-full bg-[#c8c8d0]" /><span>INVENTORY</span><i className="size-1 rounded-full bg-[#c8c8d0]" /><span>SALES</span><ArrowDownRight className="ml-auto text-[#5148e5]" size={15} />
+            <span className="text-[#5148e5]">01</span><span>PRODUCTS</span><i className="size-1 rounded-full bg-[#c8c8d0]" /><span>PURCHASING</span><i className="size-1 rounded-full bg-[#c8c8d0]" /><span>INVENTORY</span><i className="size-1 rounded-full bg-[#c8c8d0]" /><span>SALES</span><i className="size-1 rounded-full bg-[#c8c8d0]" /><span>ACCOUNTING</span><ArrowDownRight className="ml-auto text-[#5148e5]" size={15} />
           </div>
         </section>
 
         <section aria-label="Platform capabilities" className="grid gap-3 border-b border-[#e7e7e2] bg-white px-[18px] py-5 sm:px-8 md:grid-cols-[0.65fr_1.5fr] md:items-center md:gap-6 md:px-[max(32px,calc((100%-1240px)/2))]">
           <p className="m-0 text-[9px] font-bold tracking-[0.1em] text-[#878b98]">MADE FOR THE WAY BUSINESS MOVES</p>
-          <div className="flex flex-wrap justify-between gap-x-5 gap-y-3 text-[10px] font-medium text-[#464a5a] sm:text-[11px]"><span>One connected commerce workflow</span><span>Multi-branch operations</span><span>Clear stock records</span><span>Purchasing through fulfilment</span></div>
+          <div className="flex flex-wrap justify-between gap-x-5 gap-y-3 text-[10px] font-medium text-[#464a5a] sm:text-[11px]"><span>One connected commerce workflow</span><span>Multi-branch operations</span><span>Clear stock records</span><span>Purchasing through fulfilment</span><span>Connected financial records</span></div>
         </section>
 
         <section id="solutions" className="mx-auto w-[calc(100%-36px)] max-w-[1120px] py-[76px] sm:w-[calc(100%-64px)] sm:py-[105px]">
@@ -200,7 +213,7 @@ export default function Home() {
             <p className="text-[9px] font-bold tracking-[0.11em] text-[#8a8d98]">02 / THE CONNECTED WORKFLOW</p>
             <div><h2 className="m-0 text-[clamp(37px,7vw,58px)] font-medium leading-[1.04] tracking-[-0.07em]">One flow. <span className="text-[#5148e5]">Fewer gaps.</span></h2><p className="mt-4 max-w-[460px] text-[13px] leading-7 text-[#666b7d]">Each step connects to the next, giving your team a consistent view of products as they move through the business.</p></div>
           </div>
-          <div aria-label="Products to purchasing to receiving to inventory to sales" className="mt-7 grid grid-cols-1 border-y border-[#dfe0e4] sm:mt-12 sm:grid-cols-5">
+          <div aria-label="Products to purchasing to inventory to sales to accounting" className="mt-7 grid grid-cols-1 border-y border-[#dfe0e4] sm:mt-12 sm:grid-cols-5">
             {workflow.map(({ number, label, detail, icon: Icon }, index) => <div className={`relative grid min-h-[78px] grid-cols-[38px_25px_minmax(0,0.8fr)_minmax(0,1fr)] items-center gap-2 border-b border-[#dfe0e4] py-3 sm:flex sm:min-h-[170px] sm:flex-col sm:items-start sm:justify-center sm:border-b-0 sm:border-r sm:px-3 sm:py-5 md:px-5 ${index === 0 ? 'sm:pl-0' : ''} ${index === workflow.length - 1 ? 'border-b-0 sm:border-r-0' : ''}`} key={label}>
               <span className="grid size-9 place-items-center rounded-lg border border-[#e4e3ed] bg-white text-[#5148e5]"><Icon size={20} strokeWidth={1.7} /></span><span className="text-[9px] text-[#9a9ca7] sm:absolute sm:right-4 sm:top-5">{number}</span><strong className="text-xs font-semibold sm:mt-4 sm:text-[13px]">{label}</strong><small className="text-right text-[9px] text-[#777b88] sm:text-left sm:text-[10px]">{detail}</small>
               {index < workflow.length - 1 && <ArrowRight className="hidden text-[#5148e5] sm:absolute sm:right-[-9px] sm:top-1/2 sm:block sm:bg-[#f7f7f4]" size={17} />}
@@ -211,7 +224,7 @@ export default function Home() {
         <section id="features" className="mx-auto w-[calc(100%-36px)] max-w-[1120px] pb-[76px] sm:w-[calc(100%-64px)] sm:pb-[107px]">
           <div className="mb-7 grid gap-5 md:mb-10 md:grid-cols-[0.7fr_1fr] md:gap-10">
             <p className="text-[9px] font-bold tracking-[0.11em] text-[#8a8d98]">03 / THE PLATFORM</p>
-            <div><h2 className="m-0 text-[clamp(37px,7vw,58px)] font-medium leading-[1.04] tracking-[-0.07em]">Built around the work <span className="text-[#5148e5]">that keeps business moving.</span></h2><p className="mt-4 max-w-[460px] text-[13px] leading-7 text-[#666b7d]">Practical tools for the connected commerce operations your team runs every day.</p></div>
+            <div><h2 className="m-0 text-[clamp(37px,7vw,58px)] font-medium leading-[1.04] tracking-[-0.07em]">Built around the work <span className="text-[#5148e5]">that keeps business moving.</span></h2><p className="mt-4 max-w-[460px] text-[13px] leading-7 text-[#666b7d]">Practical tools for the connected commerce and financial operations your team runs every day.</p></div>
           </div>
           <article className="mb-3 grid items-center gap-6 rounded-lg border border-[#e7e6e7] bg-white p-5 sm:p-8 md:grid-cols-[0.82fr_1fr] md:gap-12 md:p-12">
             <div><span className="text-[9px] font-bold tracking-[0.1em] text-[#5148e5]">01 — PRODUCTS</span><h3 className="mt-4 text-[27px] font-medium leading-tight tracking-[-0.055em] sm:text-[34px]">A catalogue your whole company can work from.</h3><p className="mt-3 text-xs leading-6 text-[#666b7d]">Keep product information and variants organized, with shared definitions that support work across branches.</p><a className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold hover:text-[#5148e5]" href="#multi-branch">Explore shared products <ArrowRight size={15} /></a></div>
@@ -221,13 +234,17 @@ export default function Home() {
             <div><span className="text-[9px] font-bold tracking-[0.1em] text-[#aaa4ff]">02 — INVENTORY</span><h3 className="mt-4 text-[27px] font-medium leading-tight tracking-[-0.055em] sm:text-[34px]">See stock as it moves.</h3><p className="mt-3 text-xs leading-6 text-[#c0c1ce]">Keep branch and warehouse stock visible, with traceable records of receipts, adjustments, and movements.</p><a className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold text-[#d3d0ff] hover:text-white" href="#control">A clearer stock record <ArrowRight size={15} /></a></div>
             <FeatureVisual type="inventory" />
           </article>
-          <article className="mb-3 grid items-center gap-6 rounded-lg border border-[#e7e6e7] bg-white p-5 sm:p-8 md:grid-cols-[0.82fr_1fr] md:gap-12 md:p-12">
+          <article className="mb-3 grid items-center gap-6 rounded-lg border border-[#dcd8ff] bg-[#f0efff] p-5 sm:p-8 md:grid-cols-[0.82fr_1fr] md:gap-12 md:p-12">
             <div><span className="text-[9px] font-bold tracking-[0.1em] text-[#5148e5]">03 — PURCHASING</span><h3 className="mt-4 text-[27px] font-medium leading-tight tracking-[-0.055em] sm:text-[34px]">Follow an order from request to receipt.</h3><p className="mt-3 text-xs leading-6 text-[#666b7d]">Coordinate purchase requests, orders, supplier deliveries, and goods inspection in a connected workflow.</p><a className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold hover:text-[#5148e5]" href="#workflow">See how the workflow connects <ArrowRight size={15} /></a></div>
             <FeatureVisual type="purchasing" />
           </article>
-          <article className="grid items-center gap-6 rounded-lg border border-[#e7e6e7] bg-white p-5 sm:p-8 md:grid-cols-[0.82fr_1fr] md:gap-12 md:p-12">
+          <article className="mb-3 grid items-center gap-6 rounded-lg border border-[#e7e6e7] bg-white p-5 sm:p-8 md:grid-cols-[0.82fr_1fr] md:gap-12 md:p-12">
             <div><span className="text-[9px] font-bold tracking-[0.1em] text-[#5148e5]">04 — SALES</span><h3 className="mt-4 text-[27px] font-medium leading-tight tracking-[-0.055em] sm:text-[34px]">Make availability part of the conversation.</h3><p className="mt-3 text-xs leading-6 text-[#666b7d]">Connect sales activity with product and inventory information to support fulfilment across your operation.</p><a className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold hover:text-[#5148e5]" href="#control">Bring operations into view <ArrowRight size={15} /></a></div>
             <FeatureVisual type="sales" />
+          </article>
+          <article className="grid items-center gap-6 rounded-lg border border-[#22243a] bg-[#1b1d30] p-5 text-white sm:p-8 md:grid-cols-[0.82fr_1fr] md:gap-12 md:p-12">
+            <div><span className="text-[9px] font-bold tracking-[0.1em] text-[#aaa4ff]">05 — ACCOUNTING</span><h3 className="mt-4 text-[27px] font-medium leading-tight tracking-[-0.055em] sm:text-[34px]">Keep financial records connected.</h3><p className="mt-3 text-xs leading-6 text-[#c0c1ce]">Bring sales and purchasing activity closer to your accounting records, keeping financial work connected to day-to-day operations.</p><a className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold text-[#d3d0ff] hover:text-white" href="#control">See connected operations <ArrowRight size={15} /></a></div>
+            <FeatureVisual type="accounting" />
           </article>
         </section>
 
@@ -254,7 +271,7 @@ export default function Home() {
 
         <section className="bg-[#1b1d30] px-[18px] py-12 text-white sm:px-8 sm:py-16">
           <div className="mx-auto flex max-w-[1120px] flex-col items-start justify-between gap-7 md:flex-row md:items-center">
-            <div><p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.13em] text-[#b6b1ff]"><span className="size-1.5 rounded-full bg-[#b6b1ff]" /> A MORE CONNECTED WAY TO WORK</p><h2 className="mt-5 max-w-[620px] text-[clamp(37px,7vw,55px)] font-medium leading-[1.05] tracking-[-0.07em]">Bring your business operations together.</h2><p className="mt-3 max-w-[520px] text-[13px] leading-6 text-[#c4c5d0]">Manage the flow of products, purchasing, inventory, and sales through one connected platform.</p></div>
+            <div><p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.13em] text-[#b6b1ff]"><span className="size-1.5 rounded-full bg-[#b6b1ff]" /> A MORE CONNECTED WAY TO WORK</p><h2 className="mt-5 max-w-[620px] text-[clamp(37px,7vw,55px)] font-medium leading-[1.05] tracking-[-0.07em]">Bring your business operations together.</h2><p className="mt-3 max-w-[520px] text-[13px] leading-6 text-[#c4c5d0]">Manage the flow of products, purchasing, inventory, sales, and accounting through one connected platform.</p></div>
             <div className="flex min-w-[215px] flex-col items-start gap-4"><Link className="inline-flex min-h-12 items-center gap-2.5 rounded bg-white px-4 text-xs font-semibold text-[#1b1d30] transition hover:-translate-y-px hover:bg-violet-100" href="/accounts/signup">Get started <ArrowRight size={16} /></Link><Link className="inline-flex items-center gap-2 text-[10px] text-[#d6d5e2] hover:text-white" href="/accounts/login">Already have an account? Log in <ArrowUpRight size={15} /></Link></div>
           </div>
         </section>
