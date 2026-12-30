@@ -3,6 +3,7 @@
 import supabase from '@/config/supabaseClient'
 
 import { useEffect, useState, useCallback } from 'react'
+import { uomLabel } from '@/lib/uom'
 
 const flattenProducts = (products, variants, currencies, costEstimates) => {
   const variantsByProduct = (variants || []).reduce((map, variant) => {
@@ -41,6 +42,7 @@ const flattenProducts = (products, variants, currencies, costEstimates) => {
         cost_currency: costCurrencyCode || '',
         costCurrencySymbol: currency?.symbol || '',
         displayName: `${productTitle} - ${variantLabel}`,
+        unitLabel: uomLabel(variant),
       }
     })
   })
@@ -300,7 +302,7 @@ export function useVariantNames(variantIds) {
       setLoading(true)
       const { data: variants, error: variantError } = await supabase
         .from('product_variants')
-        .select('id, product, variant_label, sku')
+        .select('id, product, variant_label, sku, unit_symbol, base_quantity')
         .in('id', ids)
 
       if (cancelled) return
@@ -329,6 +331,7 @@ export function useVariantNames(variantIds) {
           title,
           variantLabel: label,
           sku: v.sku || '',
+          unitLabel: uomLabel(v),
           display: title && label ? `${title} - ${label}` : title || label || v.sku || '',
         }
       }

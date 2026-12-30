@@ -5,10 +5,12 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { CompanyInfoContext } from "./companyInfoProvider"
 import { RefreshContext } from "@/app/dashboard/pageLayoutProvider"
 import { ReusableCompanySidebar } from "./companyLayoutClient"
-import { AccessGate } from "@/components/access-gate"
-import WaitingForMeCard from "@/components/notifications/waiting-for-me-card"
 import supabase from "@/config/supabaseClient"
 import useAccess from "@/hooks/use-access"
+import useDashboardStats from "@/hooks/use-dashboard-stats"
+import useNotificationFeed from "@/hooks/use-notification-feed"
+import WaitingForMeCard from "@/components/notifications/waiting-for-me-card"
+import RecentNotifications from "@/components/dashboard/recent-notifications"
 import {
   Plus,
   UserPlus,
@@ -17,7 +19,6 @@ import {
   ArrowUpRight,
   ArrowRight,
   Building2,
-  Receipt,
   CircleDot,
   X,
 } from "lucide-react"
@@ -28,6 +29,10 @@ import Link from "next/link"
 // ticket: company name, then a single monospace meta line.
 // ─────────────────────────────────────────────────────────────
 function RecordHeader({ info, branchCount, staffCount, planLabel }) {
+  const parts = []
+  if (planLabel) parts.push(String(planLabel).replace(/_/g, " ").toUpperCase())
+  if (branchCount != null) parts.push(`${branchCount} ${branchCount === 1 ? "BRANCH" : "BRANCHES"}`)
+  if (staffCount != null) parts.push(`${staffCount} STAFF`)
   const initials = (info?.name || "?").slice(0, 2).toUpperCase()
   return (
     <div className="bg-card border border-border rounded-lg px-4 py-3 mb-3">
@@ -39,13 +44,16 @@ function RecordHeader({ info, branchCount, staffCount, planLabel }) {
           <h1 className="text-lg font-semibold text-foreground truncate">
             {info?.name || "Company"}
           </h1>
-          <p className="text-[11px] font-mono text-muted-foreground tracking-wide mt-0.5">
-            {planLabel?.toUpperCase() || "NO PLAN"}
-            <span className="mx-2 text-muted-foreground">·</span>
-            {branchCount} {branchCount === 1 ? "BRANCH" : "BRANCHES"}
-            <span className="mx-2 text-muted-foreground">·</span>
-            {staffCount} STAFF
-          </p>
+          {parts.length > 0 && (
+            <p className="text-[11px] font-mono text-muted-foreground tracking-wide mt-0.5">
+              {parts.map((part, i) => (
+                <span key={part}>
+                  {i > 0 && <span className="mx-2 text-muted-foreground">·</span>}
+                  {part}
+                </span>
+              ))}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -145,54 +153,6 @@ function BranchTable({ branches, companyId }) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Activity ledger — monospace timestamps, right rail.
-// ─────────────────────────────────────────────────────────────
-function ActivityLedger({ entries }) {
-  return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
-      <div className="px-4 py-3 border-b border-border">
-        <h3 className="text-sm font-semibold text-foreground">Recent activity</h3>
-      </div>
-      <div className="divide-y divide-border">
-        {entries.map((e, i) => (
-          <div key={i} className="px-4 py-2.5 flex items-start gap-2.5">
-            <span className="mt-0.5 shrink-0">{e.icon}</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-foreground">{e.text}</p>
-              <p className="text-xs font-mono text-muted-foreground mt-0.5">{e.time}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ─────────────────────────────────────────────────────────────
-// Task ledger — for branch-level staff, in place of activity feed.
-// ─────────────────────────────────────────────────────────────
-function TaskLedger({ tasks }) {
-  return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
-      <div className="px-4 py-3 border-b border-border">
-        <h3 className="text-sm font-semibold text-foreground">Your tasks</h3>
-      </div>
-      <div className="divide-y divide-border">
-        {tasks.map((t, i) => (
-          <div key={i} className="px-4 py-2.5 flex items-center gap-2.5">
-            <div className={`size-2 rounded-full shrink-0 ${t.dotColor}`} />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-foreground font-medium">{t.title}</p>
-              <p className="text-xs font-mono text-muted-foreground mt-0.5">{t.due}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ─────────────────────────────────────────────────────────────
 // Quick actions — flat icon tiles, not gradient buttons.
 // ─────────────────────────────────────────────────────────────
 function QuickActions({ actions }) {
@@ -275,6 +235,14 @@ export default function CompanyPage() {
     branches?.[0]?.name ?? (info?.branchId ? `Branch #${info.branchId}` : "Unassigned")
   const branchCount = branches?.length ?? 0
 
+  // Two different dashboards: people who may view company info get the statistics view;
+  // everybody else gets their own basics, what waits for them and their notifications.
+  // The database re-checks this before it hands out any figure.
+  const canSeeStats = access.isOwner || (typeof access.hasPermission === "function" && access.hasPermission("company_info", "view"))
+  const { stats, loading: statsLoading } = useDashboardStats("company", companyId, canSeeStats && !access.isLoading)
+  const { activities, unread } = useNotificationFeed(companyId)
+  const dash = (value) => (statsLoading || value == null ? "—" : String(value))
+
   return (
     <ReusableCompanySidebar>
       <div className="p-2 md:p-4 h-full flex flex-col overflow-y-auto">
@@ -292,94 +260,57 @@ export default function CompanyPage() {
           </div>
         )}
 
-        <RecordHeader
-          info={info}
-          branchCount={branchCount}
-          staffCount={48}
-          planLabel={access.isOwner ? "trial" : undefined}
-        />
-
-        {/* What is waiting for this person's decision (hidden when nothing is) */}
-        <WaitingForMeCard companyId={companyId} className="mb-3" />
-
-        {/* ==================== OWNER VIEW ==================== */}
-        {access.isOwner && (
+        {access.isLoading ? (
+          <div className="py-10 text-center text-xs text-muted-foreground">Loading...</div>
+        ) : canSeeStats ? (
+          /* ==================== STATISTICS VIEW (company info access) ==================== */
           <div className="space-y-3">
+            <RecordHeader
+              info={info}
+              branchCount={branchCount}
+              staffCount={stats?.active_staff ?? null}
+              planLabel={stats?.subscription_status}
+            />
+            <WaitingForMeCard companyId={companyId} />
             <KpiStrip
               items={[
-                { label: "Revenue (30d)", value: "$124,500", delta: "+12%", deltaPositive: true },
-                { label: "Orders (30d)", value: "1,248", delta: "+4%", deltaPositive: true },
-                { label: "Active staff", value: "48" },
-                { label: "Branches", value: String(branchCount) },
+                { label: "Branches", value: dash(stats?.branches) },
+                { label: "Active staff", value: dash(stats?.active_staff) },
+                { label: "Onboarding to review", value: dash(stats?.pending_onboarding) },
+                { label: "Open purchase orders", value: dash(stats?.open_purchase_orders) },
               ]}
             />
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
               <div className="lg:col-span-2">
                 <BranchTable branches={branches} companyId={companyId} />
               </div>
-              <ActivityLedger
-                entries={[
-                  { icon: <Receipt className="size-4 text-muted-foreground" />, text: "New invoice created", time: "2026-08-08 14:02" },
-                  { icon: <UserPlus className="size-4 text-muted-foreground" />, text: "Staff member added", time: "2026-08-08 09:41" },
-                  { icon: <Building2 className="size-4 text-muted-foreground" />, text: "System settings updated", time: "2026-08-07 18:15" },
+              <RecentNotifications companyId={companyId} />
+            </div>
+            {access.isOwner && (
+              <QuickActions
+                actions={[
+                  { icon: Plus, label: "Add branch", href: `/dashboard/company/${companyId}/branches/new` },
+                  { icon: UserPlus, label: "Invite staff", href: `/dashboard/company/${companyId}/staff/new` },
+                  { icon: FileBarChart2, label: "View reports", href: `/dashboard/company/${companyId}/reports` },
+                  { icon: Wallet, label: "Billing", href: `/dashboard/company/${companyId}/subscriptions` },
                 ]}
               />
-            </div>
-            <QuickActions
-              actions={[
-                { icon: Plus, label: "Add branch", href: `/dashboard/company/${companyId}/branches/new` },
-                { icon: UserPlus, label: "Invite staff", href: `/dashboard/company/${companyId}/staff/new` },
-                { icon: FileBarChart2, label: "View reports", href: `/dashboard/company/${companyId}/reports` },
-                { icon: Wallet, label: "Billing", href: `/dashboard/company/${companyId}/subscriptions` },
-              ]}
-            />
+            )}
           </div>
-        )}
-
-        {/* ==================== COMPANY-LEVEL VIEW ==================== */}
-        {!access.isOwner && access.isCompanyLevel && (
+        ) : (
+          /* ==================== BASIC VIEW (no company info access) ==================== */
           <div className="space-y-3">
+            <RecordHeader info={info} />
             <KpiStrip
               items={[
-                { label: "Your access", value: access.accessLevel || "—" },
-                { label: "Staff members", value: "48" },
-                { label: "Active branches", value: String(branchCount) },
-                { label: "Modules enabled", value: "8" },
-              ]}
-            />
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-              <div className="lg:col-span-2">
-                <BranchTable branches={branches} companyId={companyId} />
-              </div>
-              <AccessGate permission="can_view_reports">
-                <ActivityLedger
-                  entries={[
-                    { icon: <Receipt className="size-4 text-muted-foreground" />, text: "New invoice created", time: "2026-08-08 14:02" },
-                    { icon: <UserPlus className="size-4 text-muted-foreground" />, text: "Staff member added", time: "2026-08-08 09:41" },
-                    { icon: <Building2 className="size-4 text-muted-foreground" />, text: "System settings updated", time: "2026-08-07 18:15" },
-                  ]}
-                />
-              </AccessGate>
-            </div>
-          </div>
-        )}
-
-        {/* ==================== BRANCH-LEVEL VIEW ==================== */}
-        {!access.isOwner && access.isBranchLevel && (
-          <div className="space-y-3">
-            <KpiStrip
-              items={[
-                { label: "Your access", value: access.accessLevel || "—" },
+                { label: "Your access", value: typeof access.accessLevel === "string" ? access.accessLevel : (access.accessLevel?.name || "—") },
                 { label: "Assigned branch", value: assignedBranch },
+                { label: "Waiting for me", value: String(activities.length) },
+                { label: "Unread notifications", value: String(unread) },
               ]}
             />
-            <TaskLedger
-              tasks={[
-                { title: "Complete inventory check", due: "Due 2026-08-11", dotColor: "bg-amber-500" },
-                { title: "Review daily sales report", due: "Due today", dotColor: "bg-blue-500" },
-                { title: "Team briefing", due: "Tomorrow · 10:00", dotColor: "bg-emerald-500" },
-              ]}
-            />
+            <WaitingForMeCard companyId={companyId} hideWhenEmpty={false} />
+            <RecentNotifications companyId={companyId} />
           </div>
         )}
       </div>

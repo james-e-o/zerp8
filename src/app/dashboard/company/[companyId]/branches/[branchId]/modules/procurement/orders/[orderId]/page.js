@@ -5,8 +5,6 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, Pencil, Printer, FileDown, Send } from 'lucide-react'
 import { toast } from 'sonner'
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,6 +20,19 @@ import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[bra
 import supabase from '@/config/supabaseClient'
 import { useMoney } from '@/components/modules/procurement/supplier-credit-shared'
 import { OrderStatusBadge } from '@/components/modules/procurement/purchase-orders-list-page'
+import {
+  autoTable,
+  drawFooters,
+  drawHeader,
+  drawInfoBlocks,
+  drawLabelledText,
+  drawSignatureLines,
+  formatDate,
+  formatMoney,
+  loadDocumentContext,
+  newDocument,
+  tableStyles,
+} from '@/lib/document-pdf'
 
 // Cancelling/editing is offered from 'open' - the order has been
 // created internally but nothing downstream (receiving) has started
@@ -279,75 +290,113 @@ export default function PurchaseOrderDetailPage() {
     window.print()
   }
 
-  // Builds a standalone PDF from the order's own data (not a snapshot
-  // of the page's HTML), so it looks the same regardless of screen
-  // size or theme.
-  const handleExportPdf = () => {
+  // Builds a standalone PDF from the order's own data (not a snapshot of the page's HTML), in the shared
+  // document layout: company + branch header, info blocks, lines table, branch footer note on every page.
+  const handleExportPdf = async () => {
     if (!order) return
-    const doc = new jsPDF()
+    try {
+      const currencyCode = currentBranch?.base_currency || ''
 
-    doc.setFontSize(16)
-    doc.text('Purchase Order', 14, 18)
+      // Who raised the order and where it is delivered - looked up here so the page's own query is unchanged.
+      let createdBy = null
+      let warehouseName = ''
+      try {
+        const { data: extra } = await supabase
+          .from('purchase_orders')
+          .select('created_by, delivery_warehouse')
+          .eq('id', order.id)
+          .maybeSingle()
+        createdBy = extra?.created_by || null
+        if (extra?.delivery_warehouse) {
+          const { data: warehouse } = await supabase.from('warehouses').select('name').eq('id', extra.delivery_warehouse).maybeSingle()
+          warehouseName = warehouse?.name || ''
+        }
+      } catch (lookupError) {
+        console.error('PO PDF: could not load creator / delivery warehouse:', lookupError)
+      }
 
-    doc.setFontSize(10)
-    doc.text(order.title || order.order_number || '', 14, 27)
-    doc.text(`PO #: ${order.order_number || '—'}`, 14, 33)
-    doc.text(`Date: ${order.created_at ? new Date(order.created_at).toLocaleDateString() : '—'}`, 14, 39)
-    doc.text(`Supplier: ${order.supplier?.name || '—'}`, 14, 45)
-    doc.text(
-      `Expected delivery: ${order.expected_delivery_date ? new Date(`${order.expected_delivery_date}T00:00:00`).toLocaleDateString() : '—'}`,
-      14,
-      51
-    )
+      const context = await loadDocumentContext({ companyId, branchId, createdBy })
+      const doc = newDocument()
+      const statusLabel = (order.status === 'sent' ? 'open' : String(order.status || '')).replace(/_/g, ' ')
+      let y = drawHeader(doc, context, {
+        title: 'Purchase Order',
+        number: order.order_number || '',
+        status: statusLabel.charAt(0).toUpperCase() + statusLabel.slice(1),
+      })
 
-    autoTable(doc, {
-      startY: 59,
-      head: [['Product', 'SKU', 'Qty', 'Unit cost', 'Line total']],
-      body: orderItems.map((item) => [
-        item.variantLabel !== 'Default variant' ? `${item.productTitle} · ${item.variantLabel}` : item.productTitle,
-        item.sku || '—',
-        Number(item.quantity_ordered || 0).toLocaleString(),
-        money(item.unit_cost_snapshot),
-        money(item.line_total),
-      ]),
-      foot: [['', '', '', adjustments.length > 0 ? 'Ordered total' : 'Total', money(total)]],
-      styles: { fontSize: 9 },
-      headStyles: { fillColor: [241, 245, 249], textColor: [30, 41, 59] },
-      footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
-    })
+      y = drawInfoBlocks(doc, y, [
+        { label: 'Supplier', lines: [order.supplier?.name || '—', order.supplier?.email] },
+        { label: 'Deliver to', lines: [warehouseName || '—'] },
+        {
+          label: 'Details',
+          plain: true,
+          lines: [
+            `Issued: ${formatDate(order.created_at)}`,
+            `Expected delivery: ${formatDate(order.expected_delivery_date)}`,
+            `Currency: ${currencyCode || '—'}`,
+            sourceRfq?.rfq_number ? `From RFQ: ${sourceRfq.rfq_number}` : null,
+            context.preparedBy ? `Prepared by: ${context.preparedBy}` : null,
+          ],
+        },
+      ])
+      y = drawLabelledText(doc, y + 1, 'Reference', order.title && order.title !== order.order_number ? order.title : '')
 
-    if (adjustments.length > 0) {
-      doc.setFontSize(10)
-      doc.text('Adjustments (excess / wrong items accepted)', 14, (doc.lastAutoTable?.finalY || 59) + 10)
-      autoTable(doc, {
-        startY: (doc.lastAutoTable?.finalY || 59) + 13,
-        head: [['Product', 'SKU', 'Qty', 'Unit cost (est.)', 'Line total']],
-        body: adjustments.map((item) => [
-          `${item.variantLabel !== 'Default variant' ? `${item.productTitle} · ${item.variantLabel}` : item.productTitle} (${ADJUSTMENT_LABELS[item.adjustment_kind] || 'Adjustment'})`,
+      const productName = (item) =>
+        item.variantLabel !== 'Default variant' ? `${item.productTitle} · ${item.variantLabel}` : item.productTitle
+      const alignRight = (indexes) => (data) => {
+        if (['head', 'foot'].includes(data.section) && indexes.includes(data.column.index)) data.cell.styles.halign = 'right'
+      }
+
+      autoTable(doc, tableStyles({
+        startY: y + 1,
+        head: [['#', 'Product / variant', 'SKU', 'Qty', 'Unit cost', 'Line total']],
+        body: orderItems.map((item, index) => [
+          String(index + 1),
+          productName(item),
           item.sku || '—',
           Number(item.quantity_ordered || 0).toLocaleString(),
-          money(item.unit_cost_snapshot),
-          money(item.line_total),
+          formatMoney(item.unit_cost_snapshot),
+          formatMoney(item.line_total),
         ]),
-        foot: [
-          ['', '', '', 'Adjustments total', money(adjustmentsTotal)],
-          ['', '', '', 'Order total', money(total + adjustmentsTotal)],
-        ],
-        styles: { fontSize: 9 },
-        headStyles: { fillColor: [241, 245, 249], textColor: [30, 41, 59] },
-        footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
-      })
-    }
+        foot: [['', '', '', '', adjustments.length > 0 ? 'Ordered total' : 'Total (before tax)', formatMoney(total, currencyCode)]],
+        columnStyles: { 0: { cellWidth: 9 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
+        didParseCell: alignRight([3, 4, 5]),
+      }))
 
-    if (order.notes) {
-      const finalY = doc.lastAutoTable?.finalY || 59
-      doc.setFontSize(9)
-      doc.text('Notes:', 14, finalY + 10)
-      doc.text(doc.splitTextToSize(order.notes, 180), 14, finalY + 16)
-    }
+      let finalY = (doc.lastAutoTable?.finalY || y) + 6
+      if (adjustments.length > 0) {
+        finalY = drawLabelledText(doc, finalY, 'Adjustments (excess / wrong items accepted)', '')
+        autoTable(doc, tableStyles({
+          startY: finalY,
+          head: [['#', 'Product / variant', 'SKU', 'Qty', 'Unit cost (est.)', 'Line total']],
+          body: adjustments.map((item, index) => [
+            String(index + 1),
+            `${productName(item)} (${ADJUSTMENT_LABELS[item.adjustment_kind] || 'Adjustment'})`,
+            item.sku || '—',
+            Number(item.quantity_ordered || 0).toLocaleString(),
+            formatMoney(item.unit_cost_snapshot),
+            formatMoney(item.line_total),
+          ]),
+          foot: [
+            ['', '', '', '', 'Adjustments total', formatMoney(adjustmentsTotal, currencyCode)],
+            ['', '', '', '', 'Order total', formatMoney(total + adjustmentsTotal, currencyCode)],
+          ],
+          columnStyles: { 0: { cellWidth: 9 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
+          didParseCell: alignRight([3, 4, 5]),
+        }))
+        finalY = (doc.lastAutoTable?.finalY || finalY) + 6
+      }
 
-    doc.save(`${order.order_number || 'purchase-order'}.pdf`)
-    setPrintSheetOpen(false)
+      finalY = drawLabelledText(doc, finalY, 'Notes', order.notes)
+      drawSignatureLines(doc, finalY, ['Supplier acknowledgement / date', 'Authorised by'])
+      drawFooters(doc, context, order.order_number)
+
+      doc.save(`${order.order_number || 'purchase-order'}.pdf`)
+      setPrintSheetOpen(false)
+    } catch (error) {
+      console.error('Failed to generate purchase order PDF:', error)
+      toast.error(error.message || 'Could not generate the purchase order PDF.')
+    }
   }
 
   // The dependency check behind the cancel panel: what has arrived, what is billed, and

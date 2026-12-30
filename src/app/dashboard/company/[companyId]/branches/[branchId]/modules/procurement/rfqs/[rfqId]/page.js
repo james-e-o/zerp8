@@ -4,8 +4,6 @@ import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { Button } from '@/components/ui/button'
@@ -21,6 +19,7 @@ import {
 import { formatCurrency } from '@/components/modules/procurement/dummy-data'
 import { useVariantNames } from '@/components/modules/procurement/purchase-catalog'
 import RfqStatusBadge from '@/components/modules/procurement/rfq-status-badge'
+import { useBranchCurrencySymbol } from '@/components/modules/sales/branch-currency'
 import {
   callRfqRpc,
   formatRfqDate,
@@ -28,6 +27,19 @@ import {
   isRfqReadyToConvert,
 } from '@/components/modules/procurement/rfq-utils'
 import supabase from '@/config/supabaseClient'
+import {
+  autoTable,
+  drawFooters,
+  drawHeader,
+  drawInfoBlocks,
+  drawLabelledText,
+  drawSignatureLines,
+  formatDate,
+  formatMoney,
+  loadDocumentContext,
+  newDocument,
+  tableStyles,
+} from '@/lib/document-pdf'
 
 export default function RfqDetailPage() {
   const { u, companyId, branchId, rfqId } = useParams()
@@ -59,10 +71,14 @@ export default function RfqDetailPage() {
   const [cancelReason, setCancelReason] = useState('')
   const [cancelling, setCancelling] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
+  const [convertOpen, setConvertOpen] = useState(false)
+  const [convertPrices, setConvertPrices] = useState({})
+  const [converting, setConverting] = useState(false)
 
   const variantIds = useMemo(() => lines.map((line) => line.variant).filter(Boolean), [lines])
   const { names: variantNames } = useVariantNames(variantIds)
   const currentCurrency = rfq?.currency || currentBranch?.base_currency || ''
+  const currencySymbol = useBranchCurrencySymbol(currentCurrency)
   const canConvert = readyToConvert ?? isRfqReadyToConvert(lines)
 
   const loadRfq = useCallback(async (showLoading = true) => {
@@ -187,6 +203,123 @@ export default function RfqDetailPage() {
     }
   }
 
+  // Convert to PO: the person confirms (or corrects) the price the supplier quoted on each line.
+  // The prices start at the suggested prices (or the quoted ones if they were already entered).
+  const openConvertDialog = () => {
+    setConvertPrices(Object.fromEntries(lines.map((line) => {
+      const start = line.quoted_unit_cost ?? line.target_unit_cost
+      return [line.id, start == null ? '' : String(start)]
+    })))
+    setConvertOpen(true)
+  }
+
+  const convertTotal = lines.reduce(
+    (total, line) => total + Number(convertPrices[line.id] || 0) * Number(line.quantity || 0),
+    0
+  )
+
+  const getCreatorId = async () => {
+    const { data: auth, error: authError } = await supabase.auth.getUser()
+    if (authError) throw authError
+    if (!auth?.user) throw new Error('Could not identify the signed-in user.')
+    const { data: company, error: companyError } = await supabase.from('companies').select('owner').eq('id', companyId).single()
+    if (companyError) throw companyError
+    if (company.owner === auth.user.id) return auth.user.id
+    const { data: staff, error: staffError } = await supabase
+      .from('staff')
+      .select('id')
+      .eq('user', auth.user.id)
+      .eq('company', companyId)
+      .maybeSingle()
+    if (staffError) throw staffError
+    if (!staff) throw new Error('Could not find your staff record for this company.')
+    return staff.id
+  }
+
+  // Saves the confirmed prices on the RFQ, then makes (or refreshes) a purchase order DRAFT from it and
+  // opens that draft. The RFQ turns Converted only when the order itself is created from the draft.
+  const confirmConvert = async () => {
+    const missing = lines.some((line) => convertPrices[line.id] === '' || convertPrices[line.id] == null || Number(convertPrices[line.id]) < 0)
+    if (missing) {
+      toast.error('Enter a price for every line.')
+      return
+    }
+    setConverting(true)
+    try {
+      await callRfqRpc('rfq_enter_quote', {
+        p_rfq: rfq.id,
+        p_prices: lines.map((line) => ({ line_id: line.id, quoted_unit_cost: Number(convertPrices[line.id]) })),
+        p_fields: {
+          quote_reference: quoteFields.quote_reference || null,
+          valid_until: quoteFields.valid_until || null,
+          lead_time_days: quoteFields.lead_time_days === '' ? null : Number(quoteFields.lead_time_days),
+          payment_terms: quoteFields.payment_terms || null,
+        },
+      })
+
+      const creatorId = await getCreatorId()
+      const stamp = new Date()
+      const orderNumber = `PO-${String(stamp.getFullYear()).slice(2)}${String(stamp.getMonth() + 1).padStart(2, '0')}${String(stamp.getDate()).padStart(2, '0')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+
+      const { data: existing, error: existingError } = await supabase
+        .from('purchase_order_drafts')
+        .select('id, title, payload')
+        .eq('branch', branchId)
+        .eq('payload->>sourceRfqId', rfq.id)
+        .limit(1)
+        .maybeSingle()
+      if (existingError) throw existingError
+
+      const payload = {
+        orderNumber: existing?.payload?.orderNumber || orderNumber,
+        supplierId: rfq.supplier || '',
+        neededBy: rfq.needed_by ? String(rfq.needed_by).slice(0, 10) : '',
+        notes: existing?.payload?.notes || '',
+        items: lines.map((line) => ({
+          variantId: line.variant,
+          qty: Number(line.quantity),
+          standardCostPrice: 0,
+          unitCost: Number(convertPrices[line.id]),
+          costCurrency: rfq.currency || currentBranch?.base_currency || '',
+          deliveryWarehouse: '',
+        })),
+        sourceRfqId: rfq.id,
+        sourceRfqNumber: rfq.rfq_number || '',
+        manualRates: {},
+        titleIsCustom: Boolean(rfq.name),
+        deliveryWarehouse: rfq.delivery_warehouse || '',
+      }
+      const title = (rfq.name || payload.orderNumber).trim()
+
+      let draftId = existing?.id
+      if (draftId) {
+        const { error } = await supabase
+          .from('purchase_order_drafts')
+          .update({ title, payload, updated_by: creatorId, updated_at: new Date().toISOString() })
+          .eq('id', draftId)
+          .eq('branch', branchId)
+        if (error) throw error
+      } else {
+        const { data, error } = await supabase
+          .from('purchase_order_drafts')
+          .insert({ company: companyId, branch: branchId, title, payload, created_by: creatorId, updated_by: creatorId })
+          .select('id')
+          .single()
+        if (error) throw error
+        draftId = data.id
+      }
+
+      setConvertOpen(false)
+      toast.success('Purchase order draft ready. Review it, then create the order.')
+      router.push(`${ordersBase}/new?draft=${draftId}`)
+    } catch (error) {
+      console.error('Failed to convert RFQ:', error)
+      toast.error(error.message || 'Could not create the purchase order draft.')
+    } finally {
+      setConverting(false)
+    }
+  }
+
   const deleteDraft = async () => {
     if (!window.confirm('Delete this draft RFQ? This cannot be undone.')) return
     try {
@@ -252,84 +385,65 @@ export default function RfqDetailPage() {
     }
   }
 
-  const downloadPdf = () => {
+  const downloadPdf = async () => {
     if (!rfq) return
     try {
-      const doc = new jsPDF()
-      const branch = currentBranch || {}
-      const branchAddress = [branch.address, branch.city, branch.country].filter(Boolean).join(', ')
-      const branchTaxId = branch.tax_id || branch.tax_identification_number || branch.business_tax_id
-      let y = 16
+      const context = await loadDocumentContext({ companyId, branchId, createdBy: rfq.created_by || rfq.requested_by || null })
+      const doc = newDocument()
+      const statusLabel = rfq.status ? rfq.status.charAt(0).toUpperCase() + rfq.status.slice(1) : ''
+      let y = drawHeader(doc, context, { title: 'Request for Quotation', number: rfq.rfq_number || '', status: statusLabel })
 
-      if (branch.logo_url?.startsWith('data:image/')) {
-        doc.addImage(branch.logo_url, 14, y, 24, 16)
-        y += 20
-      }
+      y = drawInfoBlocks(doc, y, [
+        { label: 'Supplier', lines: [supplier?.name || '—', supplier?.address, supplier?.email, supplier?.phone] },
+        { label: 'Deliver to', lines: [warehouseName || '—'] },
+        {
+          label: 'Details',
+          plain: true,
+          lines: [
+            `Issued: ${formatDate(rfq.created_at)}`,
+            `Reply by: ${formatDate(rfq.reply_by)}`,
+            `Needed by: ${formatDate(rfq.needed_by)}`,
+            `Currency: ${currentCurrency || '—'}`,
+            context.preparedBy ? `Prepared by: ${context.preparedBy}` : null,
+          ],
+        },
+      ])
+      y = drawLabelledText(doc, y + 1, 'Reference', rfq.name)
 
-      doc.setFontSize(14)
-      doc.setFont('helvetica', 'bold')
-      doc.text(branch.name || 'Branch', 14, y)
-      y += 6
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(9)
-      if (branchAddress) {
-        doc.text(branchAddress, 14, y)
-        y += 5
-      }
-      const branchContact = [branch.phone, branch.email].filter(Boolean).join(' · ')
-      if (branchContact) {
-        doc.text(branchContact, 14, y)
-        y += 5
-      }
-      if (branchTaxId) {
-        doc.text(`Tax ID: ${branchTaxId}`, 14, y)
-        y += 7
-      } else {
-        y += 2
-      }
-
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(16)
-      doc.text('Request for Quotation', 14, y)
-      y += 8
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(10)
-      const details = [
-        `RFQ #: ${rfq.rfq_number || '—'}`,
-        ...(rfq.name ? [`Title: ${rfq.name}`] : []),
-        `Supplier: ${supplier?.name || '—'}`,
-        `Reply by: ${formatRfqDate(rfq.reply_by)}`,
-        `Needed by: ${formatRfqDate(rfq.needed_by)}`,
-        `Deliver to: ${warehouseName || '—'}`,
-        `Currency: ${currentCurrency}`,
-      ]
-      details.forEach((detail) => {
-        doc.text(detail, 14, y)
-        y += 6
-      })
-
-      autoTable(doc, {
+      const hasSuggested = lines.some((line) => line.target_unit_cost != null)
+      const estimated = lines.reduce((total, line) => total + Number(line.target_unit_cost || 0) * Number(line.quantity || 0), 0)
+      autoTable(doc, tableStyles({
         startY: y + 1,
-        head: [['Product', 'Quantity', `Suggested price (${currentCurrency})`, 'Notes']],
-        body: lines.map((line) => [
+        head: [['#', 'Product / variant', 'Qty', 'Suggested price', 'Est. total']],
+        body: lines.map((line, index) => [
+          String(index + 1),
           variantNames[line.variant]?.display || 'Product unavailable',
           Number(line.quantity || 0).toLocaleString(),
-          line.target_unit_cost == null ? '—' : Number(line.target_unit_cost).toLocaleString(),
-          line.notes || '—',
+          line.target_unit_cost == null ? '—' : formatMoney(line.target_unit_cost, currentCurrency, currencySymbol),
+          line.target_unit_cost == null ? '—' : formatMoney(Number(line.target_unit_cost) * Number(line.quantity || 0), currentCurrency, currencySymbol),
         ]),
-        styles: { fontSize: 9 },
-        headStyles: { fillColor: [241, 245, 249], textColor: [30, 41, 59] },
-      })
+        foot: hasSuggested ? [['', '', '', 'Estimated total (before tax)', formatMoney(estimated, currentCurrency, currencySymbol)]] : undefined,
+        columnStyles: { 0: { cellWidth: 9 }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
+        didParseCell: (data) => {
+          if (data.section === 'head' && [2, 3, 4].includes(data.column.index)) data.cell.styles.halign = 'right'
+          if (data.section === 'foot' && [3, 4].includes(data.column.index)) data.cell.styles.halign = 'right'
+        },
+      }))
 
-      let finalY = (doc.lastAutoTable?.finalY || y) + 9
-      if (rfq.notes) {
-        doc.setFont('helvetica', 'bold')
-        doc.text('Notes', 14, finalY)
-        doc.setFont('helvetica', 'normal')
-        finalY += 5
-        doc.text(doc.splitTextToSize(rfq.notes, 180), 14, finalY)
-        finalY += 8
+      // Line notes, when any line has one.
+      const noted = lines.filter((line) => line.notes)
+      let finalY = (doc.lastAutoTable?.finalY || y) + 6
+      if (noted.length > 0) {
+        finalY = drawLabelledText(
+          doc,
+          finalY,
+          'Line notes',
+          noted.map((line) => `${variantNames[line.variant]?.display || 'Product'}: ${line.notes}`).join('\n')
+        )
       }
+      finalY = drawLabelledText(doc, finalY, 'Notes', rfq.notes)
+      drawSignatureLines(doc, finalY, ['Supplier signature / date', 'Authorised by'])
+      drawFooters(doc, context, rfq.rfq_number)
 
       doc.save(`${rfq.rfq_number || 'rfq'}.pdf`)
       toast.success('RFQ PDF downloaded')
@@ -373,9 +487,9 @@ export default function RfqDetailPage() {
               </Button>
               <Button
                 className="h-7 bg-core text-xs text-white"
-                disabled={!canConvert || editingPrices}
-                title={editingPrices ? 'Save quoted prices before converting.' : !canConvert ? 'Enter a quoted price for every line first.' : undefined}
-                onClick={() => router.push(`${ordersBase}/new?fromRfq=${encodeURIComponent(rfq.id)}`)}
+                disabled={editingPrices || lines.length === 0}
+                title={editingPrices ? 'Save or discard the prices you are editing first.' : undefined}
+                onClick={openConvertDialog}
               >
                 Convert to PO
               </Button>
@@ -504,6 +618,54 @@ export default function RfqDetailPage() {
           Converted to <Link href={`${ordersBase}/${convertedOrder.id}`} className="text-core hover:underline">{convertedOrder.order_number || 'purchase order'}</Link>.
         </p>
       )}
+
+      <Dialog open={convertOpen} onOpenChange={(open) => { if (!converting) setConvertOpen(open) }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Convert to purchase order</DialogTitle>
+            <DialogDescription>
+              Confirm the price the supplier quoted for each line. Suggested prices are filled in - change any that differ.
+              This creates a purchase order draft you can review before the order is created.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[55vh] divide-y divide-border overflow-auto rounded-sm border border-border">
+            {lines.map((line) => (
+              <div key={line.id} className="flex items-center gap-3 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[10px] text-muted-foreground">{variantNames[line.variant]?.display || 'Loading product...'}</p>
+                  <p className="text-[10px] text-muted-foreground">Qty {Number(line.quantity || 0).toLocaleString()}</p>
+                </div>
+                <div className="flex w-56 shrink-0 items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">{currency}</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={convertPrices[line.id] ?? ''}
+                    onChange={(event) => setConvertPrices((current) => ({ ...current, [line.id]: event.target.value }))}
+                    className="h-9 flex-1 text-sm"
+                    aria-label={`Quoted price for ${variantNames[line.variant]?.display || 'line'}`}
+                  />
+                </div>
+                <p className="w-24 shrink-0 text-right text-xs font-medium text-foreground">
+                  {convertPrices[line.id] === '' || convertPrices[line.id] == null
+                    ? '—'
+                    : formatCurrency(Number(convertPrices[line.id]) * Number(line.quantity || 0), currency)}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">Total (before tax): <span className="font-semibold text-foreground">{formatCurrency(convertTotal, currency)}</span></p>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className="h-8 text-xs" disabled={converting} onClick={() => setConvertOpen(false)}>Cancel</Button>
+              <Button type="button" className="h-8 bg-core text-xs text-white" disabled={converting} onClick={confirmConvert}>
+                {converting ? 'Creating draft...' : 'Confirm and create draft'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={reopenDialogOpen} onOpenChange={setReopenDialogOpen}>
         <DialogContent>

@@ -6,18 +6,24 @@ import Link from "next/link"
 import { BranchContext } from "./branchContext"
 import { CompanyInfoContext } from "../../companyInfoProvider"
 import { ReusableBranchSidebar } from "./branchLayoutClient"
+import useAccess from "@/hooks/use-access"
+import useDashboardStats from "@/hooks/use-dashboard-stats"
+import useNotificationFeed from "@/hooks/use-notification-feed"
+import WaitingForMeCard from "@/components/notifications/waiting-for-me-card"
+import RecentNotifications from "@/components/dashboard/recent-notifications"
 import { ModuleAccessProvider } from "@/components/subscriptions/module-access-context"
 import ModuleAccessBanner from "@/components/subscriptions/module-access-banner"
-import WaitingForMeCard from "@/components/notifications/waiting-for-me-card"
 import {
   MapPin,
   Phone,
   Mail,
   ArrowRight,
   Package,
-  Receipt,
+  FileText,
+  ClipboardList,
+  Bell,
+  ListChecks,
   Users2,
-  CircleDot,
   Boxes,
 } from "lucide-react"
 
@@ -78,7 +84,7 @@ function BranchRecordHeader({ branch }) {
 // ─────────────────────────────────────────────────────────────
 function KpiStrip({ items }) {
   return (
-    <div className="mb-3 grid grid-cols-2 sm:grid-cols-3 gap-3">
+    <div className="mb-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
       {items.map((item, i) => (
         <div key={i} className="bg-card border border-border rounded-lg px-4 py-3">
           <div className="flex items-center gap-2 mb-1">
@@ -128,30 +134,6 @@ function ModulesGrid({ modules, basePath }) {
   )
 }
 
-// ─────────────────────────────────────────────────────────────
-// Activity ledger — same monospace-timestamp pattern as company dashboard.
-// ─────────────────────────────────────────────────────────────
-function ActivityLedger({ entries }) {
-  return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
-      <div className="px-4 py-3 border-b border-border">
-        <h3 className="text-sm font-semibold text-foreground">Recent activity</h3>
-      </div>
-      <div className="divide-y divide-border">
-        {entries.map((e, i) => (
-          <div key={i} className="px-4 py-2.5 flex items-start gap-2.5">
-            <span className="mt-0.5 shrink-0">{e.icon}</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-foreground">{e.text}</p>
-              <p className="text-xs font-mono text-muted-foreground mt-0.5">{e.time}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 // One notice for the whole branch (never one per module): the plan ended > this branch is not
 // covered > the grace days are running. A single module being view-only is shown by its lock icon.
 const REASON_PRIORITY = ["subscription_expired", "branch_not_covered", "module_not_covered", "module_not_in_plan"]
@@ -174,10 +156,19 @@ function branchAccessNotice(moduleAccess, modules) {
 export default function BranchPage() {
   const { currentBranch, modules, moduleAccess } = useContext(BranchContext)
   const notice = branchAccessNotice(moduleAccess, modules)
-  const { info } = useContext(CompanyInfoContext)
   const { u, companyId, branchId } = useParams()
+  const access = useAccess()
 
   const basePath = `/dashboard/company/${companyId}/branches/${branchId}`
+
+  // Two different dashboards: people who may view branch info (or, company-wide, company info) get the
+  // statistics view; everybody else gets the basics, what waits for them and their notifications.
+  // The database re-checks this before it hands out any figure.
+  const can = (scope, verb) => typeof access.hasPermission === "function" && access.hasPermission(scope, verb)
+  const canSeeStats = access.isOwner || can("branch_info", "view") || (access.isCompanyLevel && can("company_info", "view"))
+  const { stats, loading: statsLoading } = useDashboardStats("branch", branchId, canSeeStats && !access.isLoading)
+  const { activities, unread } = useNotificationFeed(companyId)
+  const dash = (value) => (statsLoading || value == null ? "—" : Number(value).toLocaleString())
 
   return (
     <ReusableBranchSidebar>
@@ -190,28 +181,45 @@ export default function BranchPage() {
 
         <BranchRecordHeader branch={currentBranch} />
 
-        <WaitingForMeCard companyId={companyId} branchId={branchId} />
-
-        <KpiStrip
-          items={[
-            { icon: Receipt, label: "Orders (30d)", value: "312" },
-            { icon: Package, label: "Items in stock", value: "1,204" },
-            { icon: Users2, label: "Staff assigned", value: "6" },
-          ]}
-        />
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-          <div className="lg:col-span-2">
-            <ModulesGrid modules={modules} basePath={basePath} />
-          </div>
-          <ActivityLedger
-            entries={[
-              { icon: <Receipt className="size-4 text-muted-foreground" />, text: "New sale recorded", time: "2026-08-08 15:12" },
-              { icon: <Package className="size-4 text-muted-foreground" />, text: "Stock adjusted — 12 units", time: "2026-08-08 11:03" },
-              { icon: <CircleDot className="size-4 text-muted-foreground" />, text: "Branch marked active", time: "2026-08-07 09:00" },
-            ]}
-          />
-        </div>
+        {access.isLoading ? (
+          <div className="py-10 text-center text-xs text-muted-foreground">Loading...</div>
+        ) : canSeeStats ? (
+          /* ==================== STATISTICS VIEW ==================== */
+          <>
+            <WaitingForMeCard companyId={companyId} branchId={branchId} />
+            <KpiStrip
+              items={[
+                { icon: Package, label: "Units in stock", value: dash(stats?.units_in_stock) },
+                { icon: FileText, label: "Open purchase orders", value: dash(stats?.open_purchase_orders) },
+                { icon: ClipboardList, label: "Open RFQs", value: dash(stats?.open_rfqs) },
+                { icon: Users2, label: "Staff assigned", value: dash(stats?.staff_assigned) },
+              ]}
+            />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div className="lg:col-span-2">
+                <ModulesGrid modules={modules} basePath={basePath} />
+              </div>
+              <RecentNotifications companyId={companyId} />
+            </div>
+          </>
+        ) : (
+          /* ==================== BASIC VIEW ==================== */
+          <>
+            <KpiStrip
+              items={[
+                { icon: ListChecks, label: "Waiting for me", value: String(activities.length) },
+                { icon: Bell, label: "Unread notifications", value: String(unread) },
+              ]}
+            />
+            <WaitingForMeCard companyId={companyId} branchId={branchId} hideWhenEmpty={false} />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div className="lg:col-span-2">
+                <ModulesGrid modules={modules} basePath={basePath} />
+              </div>
+              <RecentNotifications companyId={companyId} />
+            </div>
+          </>
+        )}
       </div>
     </ReusableBranchSidebar>
   )

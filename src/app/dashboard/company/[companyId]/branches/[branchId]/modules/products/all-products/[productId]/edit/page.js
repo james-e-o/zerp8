@@ -150,6 +150,8 @@ export default function EditProductPage() {
   const [originalHandle, setOriginalHandle] = useState('')
   const [images, setImages] = useState([])
   const [categories, setCategories] = useState([])
+  const [unitTypes, setUnitTypes] = useState([])
+  const [unitList, setUnitList] = useState([])
 
   // Variants
   const [variants, setVariants] = useState([])
@@ -196,7 +198,7 @@ export default function EditProductPage() {
 
         const ids = (variantRows || []).map((row) => row.id)
 
-        const [costRes, priceRes, flagRes, aliasRes, companyRes, catRes, ctxRes, policyRes] = await Promise.all([
+        const [costRes, priceRes, flagRes, aliasRes, companyRes, catRes, ctxRes, policyRes, unitTypeRes, unitRes] = await Promise.all([
           ids.length
             ? supabase.from('product_cost_estimates').select('variant_id,cost_price,cost_currency,update_mode').in('variant_id', ids)
             : Promise.resolve({ data: [] }),
@@ -210,6 +212,8 @@ export default function EditProductPage() {
           supabase.from('pricing_contexts').select('id,name,is_default').eq('branch', branchId).eq('is_active', true),
           // Only used to show what "company default" currently means; may be refused for some users.
           supabase.rpc('get_costing_policy', { p_branch: branchId }),
+          supabase.from('measurement_types').select('code,name'),
+          supabase.from('measurement_units').select('type,symbol,name,is_base'),
         ])
 
         if (costRes.error) throw costRes.error
@@ -236,6 +240,9 @@ export default function EditProductPage() {
             minSale: str(row.min_sale_quantity ?? 1),
             increment: str(row.quantity_increment ?? 1),
             bulk: str(row.bulk_threshold),
+            measurementType: row.measurement_type || 'count',
+            unitSymbol: row.unit_symbol || 'pc(s)',
+            baseQuantity: str(row.base_quantity ?? 1),
             isActive: row.is_active !== false,
             trackedShop: row.is_tracked_shop !== false,
             tracked: row.is_tracked_inventory === true,
@@ -306,12 +313,15 @@ export default function EditProductPage() {
         setImages(nextImages)
         setVariants(nextVariants)
         setCategories(catRes?.data || [])
+        setUnitTypes(unitTypeRes?.data || [])
+        setUnitList(unitRes?.data || [])
         setContexts(otherContexts)
         setAdjustments(nextAdjustments)
         setRulesLoaded(loadedRules)
         setPolicy(policyRes?.error ? null : policyRes?.data || null)
         extrasRef.current = Object.fromEntries(nextVariants.map((v) => [v.id, {
           barcode: v.barcode, minMargin: v.minMargin, estimateMode: v.estimateMode, repriceMode: v.repriceMode,
+          measurementType: v.measurementType, unitSymbol: v.unitSymbol, baseQuantity: v.baseQuantity,
         }]))
 
         initialRef.current = JSON.stringify({ nextForm, nextImages, nextVariants: stripFlags(nextVariants), nextAdjustments })
@@ -473,6 +483,7 @@ export default function EditProductPage() {
       if (variant.increment !== '' && !(parseInt(variant.increment, 10) >= 1)) return ['variants', `${name}: quantity increment must be at least 1.`]
       if (variant.bulk !== '' && !(parseInt(variant.bulk, 10) >= 1)) return ['variants', `${name}: bulk threshold must be at least 1.`]
       if (variant.shelfLife !== '' && !(parseInt(variant.shelfLife, 10) >= 1)) return ['inventory', `${name}: shelf life must be at least 1 day.`]
+      if (!isService && !(toNum(variant.baseQuantity) > 0)) return ['variants', `${name}: the quantity per unit must be above zero.`]
     }
     return null
   }
@@ -588,6 +599,29 @@ export default function EditProductPage() {
         if (variant.minMargin !== (old.minMargin || '')) item.min_margin_percentage = variant.minMargin
         if ('barcode' in item || 'min_margin_percentage' in item) extras.push(item)
       })
+      // Unit of measure: only variants whose unit changed are sent.
+      if (!isService) {
+        const unitItems = []
+        variants.forEach((variant) => {
+          const old = before[variant.id] || {}
+          if (
+            variant.measurementType !== old.measurementType ||
+            variant.unitSymbol !== old.unitSymbol ||
+            variant.baseQuantity !== old.baseQuantity
+          ) {
+            unitItems.push({
+              variant_id: variant.id,
+              measurement_type: variant.measurementType,
+              unit_symbol: variant.unitSymbol,
+              base_quantity: toNum(variant.baseQuantity),
+            })
+          }
+        })
+        if (unitItems.length > 0) {
+          const { data: res, error: err } = await supabase.rpc('set_variant_units', { p_branch: branchId, p_items: unitItems })
+          if (err || !res?.success) failures.push(`unit of measure: ${err?.message || res?.error || 'unknown error'}`)
+        }
+      }
       if (extras.length > 0) {
         const { data: res, error: err } = await supabase.rpc('set_variant_extras', { p_branch: branchId, p_items: extras })
         if (err || !res?.success) failures.push(`barcode or minimum margin: ${err?.message || res?.error || 'unknown error'}`)
@@ -967,6 +1001,49 @@ export default function EditProductPage() {
                     <Input type="number" min="1" value={variant.bulk} onChange={(e) => patchVariant(variant.id, { bulk: e.target.value })} className="h-8 text-xs" />
                   </div>
                 </div>
+
+                {!isService && (
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <div>
+                      <FieldLabel required>Measured in</FieldLabel>
+                      <select
+                        value={variant.measurementType}
+                        onChange={(e) => {
+                          const type = e.target.value
+                          const base = unitList.find((unit) => unit.type === type && unit.is_base)
+                          patchVariant(variant.id, { measurementType: type, unitSymbol: base?.symbol || '' })
+                        }}
+                        className="h-8 w-full rounded-sm border border-input bg-transparent px-2 text-xs"
+                      >
+                        {unitTypes.map((type) => <option key={type.code} value={type.code}>{type.name}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <FieldLabel required>Quantity per unit</FieldLabel>
+                      <Input
+                        type="number" step="any" min="0"
+                        value={variant.baseQuantity}
+                        onChange={(e) => patchVariant(variant.id, { baseQuantity: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <FieldLabel required>Unit</FieldLabel>
+                      <select
+                        value={variant.unitSymbol}
+                        onChange={(e) => patchVariant(variant.id, { unitSymbol: e.target.value })}
+                        className="h-8 w-full rounded-sm border border-input bg-transparent px-2 text-xs"
+                      >
+                        {unitList.filter((unit) => unit.type === variant.measurementType).map((unit) => (
+                          <option key={unit.symbol} value={unit.symbol}>{unit.symbol} ({unit.name})</option>
+                        ))}
+                      </select>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground md:col-span-3">
+                      What one unit of this item is, for example 500 ml or 1 pc(s). It prints next to the quantity on RFQs and purchase orders.
+                    </p>
+                  </div>
+                )}
 
                 {!isService && (
                   <div className="grid gap-3 md:grid-cols-5">

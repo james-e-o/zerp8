@@ -30,6 +30,7 @@ export default function EditPurchaseOrderPage() {
   const [notes, setNotes] = useState('')
   const [neededBy, setNeededBy] = useState('')
   const [status, setStatus] = useState('')
+  const [orderNumber, setOrderNumber] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -44,7 +45,7 @@ export default function EditPurchaseOrderPage() {
       try {
         const { data: orderRow, error: orderError } = await supabase
           .from('purchase_orders')
-          .select('id, title, notes, expected_delivery_date, status')
+          .select('id, title, order_number, notes, expected_delivery_date, status')
           .eq('id', orderId)
           .eq('branch', branchId)
           .maybeSingle()
@@ -57,6 +58,7 @@ export default function EditPurchaseOrderPage() {
           setNotes(orderRow.notes || '')
           setNeededBy(orderRow.expected_delivery_date || '')
           setStatus(orderRow.status)
+          setOrderNumber(orderRow.order_number || '')
         }
       } catch (loadError) {
         console.error('Failed to load purchase order for editing:', loadError)
@@ -89,7 +91,7 @@ export default function EditPurchaseOrderPage() {
     setIsSaving(true)
 
     try {
-      const { error } = await supabase
+      const { data: updatedRows, error } = await supabase
         .from('purchase_orders')
         .update({
           title: title.trim(),
@@ -99,8 +101,10 @@ export default function EditPurchaseOrderPage() {
         .eq('id', orderId)
         .eq('branch', branchId)
         .in('status', EDITABLE_STATUSES)
+        .select('id')
 
       if (error) throw error
+      if (!updatedRows || updatedRows.length === 0) throw new Error('Nothing was saved. The order may have changed status, or you may not have permission to edit it.')
       toast.success('Purchase order saved')
       router.push(`${base}/${orderId}`)
     } catch (saveError) {
@@ -132,65 +136,61 @@ export default function EditPurchaseOrderPage() {
   }
 
   return (
-    <div className="space-y-4 text-xs">
-      <Link href={`${base}/${orderId}`}>
-        <Button type="button" variant="outline" size="sm" className="h-7 rounded-sm text-xs">
-          <ArrowLeft className="mr-1.5 size-3.5" /> Back to order
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden text-xs">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-sm font-bold tracking-tight text-foreground">Edit purchase order</h1>
+          <p className="text-xs text-muted-foreground">
+            {orderNumber ? `${orderNumber} · ` : ''}Title, delivery date and notes can be changed here. Supplier and items cannot - that would be a new order.
+          </p>
+        </div>
+        <Button type="button" variant="outline" className="h-7 text-xs" onClick={() => router.push(`${base}/${orderId}`)}>
+          Cancel
         </Button>
-      </Link>
+      </div>
 
-      {errorMessage && (
-        <p role="alert" className="border border-red-200 bg-red-50 p-3 text-xs text-red-700">{errorMessage}</p>
-      )}
+      {errorMessage && <p role="alert" className="text-xs text-red-600">{errorMessage}</p>}
 
-      <form onSubmit={handleSave} className="space-y-4 border border-border rounded-sm bg-card p-4">
-        <label className="block text-xs font-medium text-foreground">
-          Title <span className="text-red-500">*</span>
+      <form onSubmit={handleSave} className="flex min-h-0 grow flex-col gap-3 overflow-hidden">
+        <div className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="text-xs font-medium text-foreground">
+            Title <span className="text-red-500">*</span>
+            <Input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="e.g. Lagos branch generator fuel"
+              className="mt-1 h-8 w-full text-xs"
+            />
+          </label>
+          <label className="text-xs font-medium text-foreground">
+            Expected delivery date
+            <Input
+              type="date"
+              value={neededBy}
+              onChange={(event) => setNeededBy(event.target.value)}
+              className="mt-1 h-8 w-full text-xs"
+            />
+          </label>
+        </div>
+
+        <div className="grow" />
+
+        <div className="flex shrink-0 flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
           <Input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Lagos branch generator fuel"
-            className="mt-1 h-auto w-full text-sm"
-          />
-        </label>
-
-        <label className="block text-xs font-medium text-foreground">
-          Expected delivery date
-          <Input
-            type="date"
-            value={neededBy}
-            onChange={(event) => setNeededBy(event.target.value)}
-            className="mt-1 h-auto w-full text-sm"
-          />
-        </label>
-
-        <label className="block text-xs font-medium text-foreground">
-          Notes
-          <Textarea
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
-            className="mt-1 min-h-24 w-full text-sm"
+            placeholder="Notes (optional)"
+            aria-label="Notes"
+            className="h-8 w-full text-xs sm:max-w-md"
           />
-        </label>
-
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 rounded-sm text-xs"
-            onClick={() => router.push(`${base}/${orderId}`)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            size="sm"
-            className="h-7 bg-core rounded-sm text-xs text-white"
-            disabled={isSaving}
-          >
-            {isSaving ? 'Saving...' : 'Save changes'}
-          </Button>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" className="h-8 text-xs" onClick={() => router.push(`${base}/${orderId}`)}>
+              Cancel
+            </Button>
+            <Button type="submit" className="h-8 bg-core text-xs text-white" disabled={isSaving}>
+              {isSaving ? 'Saving...' : 'Save changes'}
+            </Button>
+          </div>
         </div>
       </form>
     </div>

@@ -1,6 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import supabase from '@/config/supabaseClient'
 
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 
@@ -73,10 +75,58 @@ export default function PurchaseOrderLineItemsTable({
   branchCurrencySymbol,
   warehouses = [],
   orderWarehouseId = '',
+  branchId = '',
+  warehouseId = '',
+  warehouseLabel = 'this branch',
   onClearAll,
   clearAllDisabled = false,
 }) {
   const [detailsVariant, setDetailsVariant] = useState(null)
+  const [stockByVariant, setStockByVariant] = useState({})
+
+  // Free stock (on hand minus reserved) in the order's delivery warehouse, or across the branch when none is
+  // chosen. Information only - the same black box as the RFQ and quotation tables.
+  const idsKey = [...new Set(items.map((item) => item.variantId).filter(Boolean))].sort().join(',')
+  useEffect(() => {
+    if (!branchId) return undefined
+    let cancelled = false
+    async function loadStock() {
+      const ids = idsKey ? idsKey.split(',') : []
+      if (ids.length === 0) {
+        setStockByVariant({})
+        return
+      }
+      let query = supabase
+        .from('inventory_levels')
+        .select('variant, quantity_on_hand, quantity_reserved')
+        .eq('branch', branchId)
+        .in('variant', ids)
+      if (warehouseId) query = query.eq('warehouse', warehouseId)
+      const { data, error } = await query
+      if (cancelled) return
+      if (error) {
+        console.error('Failed to load stock for purchase order lines:', error)
+        toast.error('Could not load stock levels.')
+        return
+      }
+      const totals = {}
+      for (const row of data || []) {
+        totals[row.variant] = (totals[row.variant] || 0) + Number(row.quantity_on_hand || 0) - Number(row.quantity_reserved || 0)
+      }
+      setStockByVariant(totals)
+    }
+    loadStock()
+    return () => {
+      cancelled = true
+    }
+  }, [idsKey, branchId, warehouseId])
+
+  const stockOf = (variant) => {
+    if (!variant) return 0
+    if (!branchId) return Number(variant.availableQuantity ?? variant.stock ?? variant.quantity ?? 0)
+    if (variant.is_tracked_inventory === false) return Infinity
+    return Number(stockByVariant[variant.id] ?? 0)
+  }
 
   const updateRow = (index, patch) => {
     setItems((current) =>
@@ -138,12 +188,7 @@ export default function PurchaseOrderLineItemsTable({
           const variant = catalog.find(
             (entry) => entry.id === row.original.variantId
           )
-          const stock = Number(
-            variant?.availableQuantity ??
-              variant?.stock ??
-              variant?.quantity ??
-              0
-          )
+          const stock = stockOf(variant)
 
           return (
             <QuantityControl
@@ -152,6 +197,14 @@ export default function PurchaseOrderLineItemsTable({
               onChange={(qty) => updateRow(row.index, { qty })}
             />
           )
+        },
+      },
+      {
+        id: 'uom',
+        header: 'UoM',
+        cell: ({ row }) => {
+          const variant = catalog.find((entry) => entry.id === row.original.variantId)
+          return <span className="text-xs text-gray-600">{uomOf(variant) || '—'}</span>
         },
       },
       {
@@ -333,7 +386,7 @@ export default function PurchaseOrderLineItemsTable({
         ),
       },
     ],
-    [catalog, warehouses, orderWarehouseId, clearAllDisabled, onClearAll]
+    [catalog, warehouses, orderWarehouseId, clearAllDisabled, onClearAll, stockByVariant, branchId]
   )
 
   const table = useReactTable({
@@ -351,7 +404,7 @@ export default function PurchaseOrderLineItemsTable({
   return (
     <div className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-gray-200">
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="min-w-[1000px] w-full border-collapse text-left text-xs">
+        <table className="min-w-[1060px] w-full border-collapse text-left text-xs">
           <thead className="bg-gray-50 text-xs font-semibold uppercase text-gray-500">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
@@ -363,6 +416,8 @@ export default function PurchaseOrderLineItemsTable({
                         ? 'left-0 z-40 border-r shadow-sm'
                         : header.column.id === 'qty'
                           ? 'w-32'
+                          : header.column.id === 'uom'
+                            ? 'w-16'
                           : ['standardCostPrice', 'unitCost', 'amount'].includes(header.column.id)
                             ? 'w-32'
                             : header.column.id === 'deliverTo'
@@ -460,10 +515,10 @@ export default function PurchaseOrderLineItemsTable({
                 <div>
                   <span className="text-xs text-gray-500">Available stock</span>
                   <p className="font-semibold">
-                    {detailsVariant.availableQuantity ??
-                      detailsVariant.stock ??
-                      detailsVariant.quantity ??
-                      'Not available'}
+                    {(() => {
+                      const free = stockOf(detailsVariant)
+                      return free === Infinity ? 'Not tracked' : `${free}${branchId ? ` in ${warehouseLabel}` : ''}`
+                    })()}
                   </p>
                 </div>
               </div>
@@ -485,6 +540,10 @@ export default function PurchaseOrderLineItemsTable({
   )
 }
 
+// Unit of measure comes from the catalog entry; shown read-only.
+const uomOf = (variant) =>
+  variant?.unit || variant?.uom || variant?.unitOfMeasure || variant?.unit_name || variant?.measurementUnit || ''
+
 function getCostPrice(variant) {
   return Number(variant?.cost_price ?? variant?.costPrice ?? 0)
 }
@@ -497,9 +556,9 @@ export function QuantityControl({ quantity, stock, onChange }) {
       <div
         className="flex w-8 shrink-0 items-center justify-center bg-black text-xs font-semibold text-white"
         title="Available stock"
-        aria-label={`Available stock: ${stock}`}
+        aria-label={`Available stock: ${stock === Infinity ? 'not tracked' : stock}`}
       >
-        {stock}
+        {stock === Infinity ? '∞' : stock}
       </div>
       <Input
         type="number"

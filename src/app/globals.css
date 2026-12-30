@@ -474,7 +474,13 @@ body[data-user-theme-background="true"] [data-slot="sidebar-footer"] {
 }
 
 body[data-user-theme-background="true"] [data-slot="dialog-content"],
-body[data-user-theme-background="true"] [data-slot="alert-dialog-content"] {
+body[data-user-theme-background="true"] [data-slot="alert-dialog-content"],
+body[data-user-theme-background="true"] [data-slot="sheet-content"],
+body[data-user-theme-background="true"] [data-slot="drawer-content"],
+body[data-user-theme-background="true"] [data-slot="popover-content"],
+body[data-user-theme-background="true"] [data-slot="dropdown-menu-content"],
+body[data-user-theme-background="true"] [data-slot="dropdown-menu-sub-content"],
+body[data-user-theme-background="true"] [data-slot="select-content"] {
   background-color: var(--popover) !important;
   color: var(--popover-foreground);
 }
@@ -529,7 +535,9 @@ label.rcp-field-label{
   scrollbar-width: none;
 }
 
-body[data-user-theme-background="true"] [aria-label="Branch AI assistant"],
+body[data-user-theme-background="true"] [role="dialog"][aria-label="Branch AI assistant"],
+body[data-user-theme-background="true"] [role="dialog"][aria-label="Company chat"],
+body[data-user-theme-background="true"] [role="dialog"][aria-label="Notifications"],
 body[data-user-theme-background="true"] .chat-view-surface {
   background-color: var(--card) !important;
   color: var(--card-foreground);

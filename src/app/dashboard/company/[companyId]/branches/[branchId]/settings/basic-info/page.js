@@ -2,11 +2,12 @@
 
 import { useContext, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Building2, Pencil, X } from "lucide-react"
+import { Building2, FileText, Pencil, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { BranchContext } from "../../branchContext"
-import { CompanyInfoContext } from "../../../../companyInfoProvider"
+import useAccess from "@/hooks/use-access"
 import supabase from "@/config/supabaseClient"
 import { toast } from "sonner"
 
@@ -23,7 +24,9 @@ export default function BranchBasicInfo() {
   const { companyId } = useParams()
   const router = useRouter()
   const { currentBranch } = useContext(BranchContext)
-  const { accessLevelScope } = useContext(CompanyInfoContext)
+  const access = useAccess()
+  // Same rule as the database: whoever may edit branch info. View-only people never see the button.
+  const canEdit = !access.isLoading && typeof access.hasPermission === "function" && access.hasPermission("branch_info", "edit")
   const [savedProfile, setSavedProfile] = useState(null)
   const [profileForm, setProfileForm] = useState(null)
   const [isEditing, setIsEditing] = useState(false)
@@ -44,6 +47,11 @@ export default function BranchBasicInfo() {
       country: branch.country || "",
       email: branch.email || "",
       phone: branch.phone || "",
+      tax_id: branch.tax_id || "",
+      bank_name: branch.bank_name || "",
+      bank_account_name: branch.bank_account_name || "",
+      bank_account_number: branch.bank_account_number || "",
+      document_footer_note: branch.document_footer_note || "",
     })
     setIsEditing(true)
   }
@@ -69,16 +77,26 @@ export default function BranchBasicInfo() {
         country: profileForm.country.trim() || null,
         email: profileForm.email.trim() || null,
         phone: profileForm.phone.trim() || null,
+        tax_id: profileForm.tax_id.trim() || null,
+        bank_name: profileForm.bank_name.trim() || null,
+        bank_account_name: profileForm.bank_account_name.trim() || null,
+        bank_account_number: profileForm.bank_account_number.trim() || null,
+        document_footer_note: profileForm.document_footer_note.trim() || null,
       }
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from("branches")
         .update(updates)
         .eq("id", branch.id)
         .eq("company", companyId)
+        .select("id")
 
       if (error) {
         console.error("Failed to update branch profile:", error)
-        toast.error("Failed to update branch profile")
+        toast.error(error.message || "Failed to update branch profile")
+        return
+      }
+      if (!updated || updated.length === 0) {
+        toast.error("Nothing was saved. You may not have permission to edit this branch.")
         return
       }
 
@@ -107,12 +125,20 @@ export default function BranchBasicInfo() {
     { name: "phone", label: "Phone" },
   ]
 
+  // Printed on every PDF this branch produces (RFQs, purchase orders, ...).
+  const documentFields = [
+    { name: "tax_id", label: "Tax ID / registration number" },
+    { name: "bank_name", label: "Bank name" },
+    { name: "bank_account_name", label: "Bank account name" },
+    { name: "bank_account_number", label: "Bank account number" },
+  ]
+
   return (
     <main className="space-y-4 p-2">
       <header>
         <h1 className="text-base font-semibold tracking-tight text-core">Branch profile</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          View and update this branch&apos;s identity, location, and contact details.
+          View and update this branch&apos;s identity, contact details, and the details printed on its documents.
         </p>
       </header>
 
@@ -122,7 +148,7 @@ export default function BranchBasicInfo() {
             <Building2 className="size-4 text-core" />
             <h2 className="text-sm font-semibold text-foreground">Profile details</h2>
           </div>
-          {accessLevelScope === "company" && (
+          {canEdit && (
             <Button
               type="button"
               variant={isEditing ? "ghost" : "outline"}
@@ -158,6 +184,31 @@ export default function BranchBasicInfo() {
                 />
               </label>
             ))}
+            <div className="space-y-3 border-t border-border pt-4">
+              <div className="flex items-center gap-2">
+                <FileText className="size-4 text-core" />
+                <h3 className="text-sm font-semibold text-foreground">Document details</h3>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Shown in the header of this branch&apos;s PDFs. Bank details appear only when filled in.
+              </p>
+              {documentFields.map((field) => (
+                <label key={field.name} className="block space-y-1.5 text-xs font-medium text-foreground">
+                  {field.label}
+                  <Input name={field.name} value={profileForm[field.name]} onChange={updateForm} />
+                </label>
+              ))}
+              <label className="block space-y-1.5 text-xs font-medium text-foreground">
+                Default footer note
+                <Textarea
+                  name="document_footer_note"
+                  rows={3}
+                  value={profileForm.document_footer_note}
+                  onChange={updateForm}
+                  placeholder="Printed at the bottom of every page of every document, in small text."
+                />
+              </label>
+            </div>
             <div className="flex justify-end gap-2 border-t border-border pt-4">
               <Button type="button" variant="outline" onClick={() => setIsEditing(false)} disabled={isSaving}>
                 Cancel
@@ -177,6 +228,11 @@ export default function BranchBasicInfo() {
             <ProfileDetail label="Country" value={branch.country} />
             <ProfileDetail label="Contact email" value={branch.email} />
             <ProfileDetail label="Phone" value={branch.phone} />
+            <ProfileDetail label="Tax ID / registration number" value={branch.tax_id} />
+            <ProfileDetail label="Bank name" value={branch.bank_name} />
+            <ProfileDetail label="Bank account name" value={branch.bank_account_name} />
+            <ProfileDetail label="Bank account number" value={branch.bank_account_number} />
+            <ProfileDetail label="Default footer note" value={branch.document_footer_note} />
           </dl>
         )}
       </section>

@@ -871,6 +871,32 @@ const CreateProductPage = () => {
         toast.warning(`Product created, but the barcode or minimum margin was not saved: ${extrasErr.message || 'unknown error'}. You can set them on the product's edit page.`)
       }
 
+      // Step 1a-2 - unit of measure. create_product_with_variants does not carry it,
+      // so it is saved right after through set_variant_units. A failure here is never
+      // reported as "product creation failed".
+      try {
+        if (productId && productType === 'physical') {
+          const unitItems = (data.variants || []).map((created) => ({
+            variant_id: created.variant_id,
+            measurement_type: quantities.measurementType || 'count',
+            // The form's starting value is the type code 'count', not a unit symbol.
+            unit_symbol: (!quantities.totalProductUnitsType || quantities.totalProductUnitsType === 'count') ? 'pc(s)' : quantities.totalProductUnitsType,
+            base_quantity: parseFloat(quantities.totalProductUnits) || 1,
+          }))
+          if (unitItems.length > 0) {
+            const { data: unitResult, error: unitError } = await supabase.rpc('set_variant_units', {
+              p_branch: currentBranch?.id,
+              p_items: unitItems,
+            })
+            if (unitError) throw unitError
+            if (!unitResult?.success) throw new Error(unitResult?.error || 'Unit of measure could not be saved')
+          }
+        }
+      } catch (unitErr) {
+        console.error(unitErr)
+        toast.warning(`Product created, but the unit of measure was not saved: ${unitErr.message || 'unknown error'}. You can set it on the product's edit page.`)
+      }
+
       // Step 1b - batch tracking. create_product_with_variants does not
       // know about it, so it is applied right after, to the stocked
       // variants only. Like the pricing step below, a failure here must

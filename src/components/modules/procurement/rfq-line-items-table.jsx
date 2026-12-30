@@ -56,8 +56,7 @@ export default function RfqLineItemsTable({
     const counts = new Map()
     items.forEach((item) => {
       if (!item.variantId) return
-      const productKey = catalog.find((variant) => variant.id === item.variantId)?.productId || item.variantId
-      counts.set(productKey, (counts.get(productKey) || 0) + 1)
+      counts.set(item.variantId, (counts.get(item.variantId) || 0) + 1)
     })
     return new Set([...counts].filter(([, count]) => count > 1).map(([id]) => id))
   }, [items, catalog])
@@ -146,10 +145,8 @@ export default function RfqLineItemsTable({
             catalog={catalog}
             onSelect={(variantId) => onVariantChange(row.index, variantId)}
           />
-          {duplicateProductKeys.has(
-            catalog.find((variant) => variant.id === row.original.variantId)?.productId || row.original.variantId
-          ) && (
-            <p className="mt-1 text-[10px] text-red-600">This product has been added more than once.</p>
+          {row.original.variantId && duplicateProductKeys.has(row.original.variantId) && (
+            <p className="mt-1 text-[10px] text-red-600">This variant has been added more than once.</p>
           )}
         </div>
       ),
@@ -286,7 +283,8 @@ export default function RfqLineItemsTable({
               <tr key={row.id} className="align-middle">
                 {row.getVisibleCells().map((cell) => (
                   <td key={cell.id} className={`px-3 py-2 ${cell.column.id === 'product' ? 'sticky left-0 z-10 border-r border-gray-200 bg-white shadow-sm' : ''}`}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    {/* Called as a function, not rendered as a component, so typing never remounts the inputs */}
+                    {cell.column.columnDef.cell(cell.getContext())}
                   </td>
                 ))}
               </tr>
@@ -303,7 +301,7 @@ export default function RfqLineItemsTable({
       </button>
       {duplicateProductKeys.size > 0 && (
         <p className="border-t border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700">
-          Each product can appear only once on an RFQ.
+          Each variant can appear only once on an RFQ.
         </p>
       )}
       <Dialog open={Boolean(detailsVariant)} onOpenChange={(open) => { if (!open) setDetailsVariant(null) }}>

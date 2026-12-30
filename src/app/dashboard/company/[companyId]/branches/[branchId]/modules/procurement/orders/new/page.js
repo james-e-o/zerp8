@@ -10,6 +10,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
@@ -17,6 +18,7 @@ import supabase from '@/config/supabaseClient'
 import { formatCurrency } from '@/components/modules/procurement/dummy-data'
 import { usePurchaseCatalog, useSuppliers } from '@/components/modules/procurement/purchase-catalog'
 import { useBranchWarehouses } from '@/components/modules/procurement/use-branch-warehouses'
+import SupplierCreateSheet from '@/components/modules/procurement/supplier-create-sheet'
 import PurchaseOrderLineItemsTable from '@/components/modules/procurement/purchase-order-line-items-table'
 import { callRfqRpc } from '@/components/modules/procurement/rfq-utils'
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
@@ -31,6 +33,7 @@ const generateOrderNumber = () => {
 
 // The empty line the table always has at least one of.
 // deliveryWarehouse '' = follow the order's delivery location.
+const CREATE_SUPPLIER_OPTION = '__create_supplier__'
 const blankLine = () => ({ variantId: '', qty: 1, standardCostPrice: 0, unitCost: 0, deliveryWarehouse: '' })
 
 // The RFQ conversion path pre-fills this form; the purchase order is still
@@ -68,10 +71,12 @@ export default function NewPurchaseOrderPage() {
   const [sourceRfqLoading, setSourceRfqLoading] = useState(Boolean(initialFromRfqId || draftParam))
   const [sourceRfqNumber, setSourceRfqNumber] = useState('')
   const [draftLoading, setDraftLoading] = useState(Boolean(draftParam))
+  const [supplierSheetOpen, setSupplierSheetOpen] = useState(false)
+  const [createdSupplier, setCreatedSupplier] = useState(null)
 
   const reportOrderError = (message) => {
     setSubmitError(message)
-    if (sourceRfqId) toast.error(message)
+    toast.error(message)
   }
 
   // The table always keeps one line. Whatever the table does to the list
@@ -89,6 +94,10 @@ export default function NewPurchaseOrderPage() {
   const isAlreadyBlank = items.length === 1 && !items[0]?.variantId
 
   const { suppliers, loading: suppliersLoading } = useSuppliers(companyId)
+  const suppliersForSelect = useMemo(() => {
+    if (!createdSupplier || suppliers.some((supplier) => supplier.id === createdSupplier.id)) return suppliers
+    return [...suppliers, createdSupplier].sort((a, b) => a.name.localeCompare(b.name))
+  }, [createdSupplier, suppliers])
   const { catalog, currencies, loading: catalogLoading, error: catalogError } =
     usePurchaseCatalog(branchId)
   const branchCurrencySymbol = currencies.find(
@@ -313,7 +322,7 @@ export default function NewPurchaseOrderPage() {
         await callRfqRpc('rfq_sweep', { p_branch: branchId })
         const { data: rfqRow, error: rfqError } = await supabase
           .from('rfqs')
-          .select('id, rfq_number, name, supplier, currency, needed_by, status')
+          .select('id, rfq_number, name, supplier, currency, needed_by, status, delivery_warehouse')
           .eq('id', sourceRfqId)
           .eq('branch', branchId)
           .maybeSingle()
@@ -325,12 +334,14 @@ export default function NewPurchaseOrderPage() {
 
         const { data: lineRows, error: lineError } = await supabase
           .from('rfq_line_items')
-          .select('variant, quantity, quoted_unit_cost')
+          .select('variant, quantity, quoted_unit_cost, target_unit_cost')
           .eq('rfq', sourceRfqId)
 
         if (lineError) throw lineError
-        if (!lineRows?.length || lineRows.some((row) => row.quoted_unit_cost == null)) {
-          throw new Error('Every RFQ line must have a quoted price before conversion.')
+        // The quoted price, or the suggested one when the supplier's price was not entered separately.
+        const priceOf = (row) => row.quoted_unit_cost ?? row.target_unit_cost
+        if (!lineRows?.length || lineRows.some((row) => priceOf(row) == null)) {
+          throw new Error('Every RFQ line needs a price before conversion. Open the RFQ and use Convert to PO.')
         }
         if (cancelled) return
 
@@ -339,11 +350,15 @@ export default function NewPurchaseOrderPage() {
         setTitleIsCustom(true)
         setSupplierId(rfqRow.supplier)
         setNeededBy(rfqRow.needed_by || '')
+        if (rfqRow.delivery_warehouse) {
+          setDeliveryWarehouse(rfqRow.delivery_warehouse)
+          setDeliveryTouched(true)
+        }
         setItems(lineRows.map((row) => ({
           variantId: row.variant,
           qty: row.quantity,
           standardCostPrice: 0,
-          unitCost: Number(row.quoted_unit_cost),
+          unitCost: Number(priceOf(row)),
           costCurrency: rfqRow.currency || branchCurrencyCode,
           deliveryWarehouse: '',
         })))
@@ -464,11 +479,11 @@ export default function NewPurchaseOrderPage() {
         setDraftId(data.id)
       }
 
-      if (sourceRfqId) toast.success('Purchase order draft saved')
+      toast.success('Purchase order draft saved')
       router.push(`${base}/draft`)
     } catch (err) {
       console.error('Error saving purchase order draft:', err)
-      if (sourceRfqId) toast.error(err.message || 'Could not save this purchase order draft.')
+      toast.error(err.message || 'Could not save this purchase order draft.')
       setSubmitError(err.message || 'Something went wrong saving this draft.')
     } finally {
       setSaving(false)
@@ -557,79 +572,45 @@ export default function NewPurchaseOrderPage() {
 
       if (error) throw error
 
-      if (sourceRfqId) toast.success('Purchase order created from RFQ')
+      toast.success(sourceRfqId ? 'Purchase order created from RFQ' : 'Purchase order created')
       // Lands on the order's own detail page, same as every other
       // create-then-redirect flow in this module.
       router.push(`${base}/${orderId}`)
     } catch (err) {
       console.error('Error creating purchase order:', err)
-      if (sourceRfqId) toast.error(err.message || 'Could not create a purchase order from this RFQ.')
+      toast.error(err.message || 'Could not create this purchase order.')
       setSubmitError(err.message || 'Something went wrong saving this order.')
     } finally {
       setSaving(false)
     }
   }
 
-  return (
-    <div className="flex w-full max-w-none grow flex-col space-y-0 overflow-hidden">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-sm font-bold tracking-tight text-slate-900">
-            New Purchase Order
-          </h1>
+  const busy = saving || sourceRfqLoading || draftLoading || isLoadingCreator || !creator?.id
 
-          <p className="text-xs text-gray-500">
+  return (
+    <div className="flex h-full min-h-0 w-full max-w-none flex-col gap-3 overflow-hidden">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-sm font-bold tracking-tight text-foreground">New purchase order</h1>
+          <p className="text-xs text-muted-foreground">
             {orderNumber}
-            {sourceRfqNumber && (
-              <span className="ml-2 text-gray-400">· From RFQ {sourceRfqNumber}</span>
-            )}
+            {sourceRfqNumber && <span className="ml-2">· From RFQ {sourceRfqNumber}</span>}
           </p>
         </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-6 text-xs"
-            onClick={() => router.back()}
-          >
-            Cancel
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="h-6 text-xs"
-            disabled={saving || sourceRfqLoading || draftLoading || isLoadingCreator || !creator?.id}
-            onClick={handleSaveDraft}
-          >
-            {saving ? 'Saving...' : 'Save as Draft'}
-          </Button>
-
-          <Button
-            type="submit"
-            form="purchase-order-form"
-            className="h-6 bg-core text-xs text-white"
-            disabled={saving || sourceRfqLoading || draftLoading || isLoadingCreator || !creator?.id}
-          >
-            {saving ? 'Creating...' : 'Create Purchase Order'}
-          </Button>
-        </div>
+        <Button type="button" variant="outline" className="h-7 text-xs" onClick={() => router.back()}>
+          Cancel
+        </Button>
       </div>
 
-      {submitError && (
-        <p className="text-xs text-red-600">{submitError}</p>
-      )}
+      {submitError && <p className="text-xs text-red-600">{submitError}</p>}
 
       <form
         id="purchase-order-form"
         onSubmit={handleSubmit}
-        className="flex min-h-0 mt-4 justify-between grow flex-col gap-1.5 overflow-hidden"
+        className="flex min-h-0 grow flex-col gap-3 overflow-hidden"
       >
-        {/* Header fields: 3 columns on desktop, 2 on tablet, 1 (stacked, tighter
-            spacing, smaller text) on mobile. */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
-          <label className="text-xs font-medium text-gray-800">
+        <div className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="text-xs font-medium text-foreground">
             Title <span className="text-red-500">*</span>
             <Input
               value={title}
@@ -638,60 +619,51 @@ export default function NewPurchaseOrderPage() {
                 setTitleIsCustom(true)
               }}
               placeholder="e.g. Lagos branch generator fuel"
-              className="mt-1 h-auto w-full text-xs lg:text-sm"
+              className="mt-1 h-8 w-full text-xs"
             />
           </label>
 
-          <label className="text-xs font-medium text-gray-800">
+          <label className="text-xs font-medium text-foreground">
             Supplier <span className="text-red-500">*</span>
-            <Select value={supplierId} onValueChange={setSupplierId} disabled={Boolean(sourceRfqId)}>
-              <SelectTrigger className="mt-1 h-6 w-full text-xs lg:text-sm">
+            <Select
+              value={supplierId || undefined}
+              onValueChange={(value) => {
+                if (value === CREATE_SUPPLIER_OPTION) {
+                  setSupplierSheetOpen(true)
+                  return
+                }
+                setSupplierId(value)
+              }}
+              disabled={Boolean(sourceRfqId)}
+            >
+              <SelectTrigger className="mt-1 h-8 w-full px-2 text-xs">
                 <SelectValue placeholder={suppliersLoading ? 'Loading suppliers...' : 'Select supplier'} />
               </SelectTrigger>
               <SelectContent>
-                {suppliers.map((supplier) => (
+                {suppliersForSelect.map((supplier) => (
                   <SelectItem key={supplier.id} value={supplier.id}>{supplier.name}</SelectItem>
                 ))}
+                <SelectSeparator />
+                <SelectItem
+                  value={CREATE_SUPPLIER_OPTION}
+                  className="h-6 rounded-sm py-0 text-[11px] font-normal text-muted-foreground"
+                >
+                  Create one
+                </SelectItem>
               </SelectContent>
             </Select>
           </label>
 
-          <label className="text-xs font-medium text-gray-800">
-            Created by <span className="text-red-500"></span>
-
-            <Input
-              value={isLoadingCreator ? 'Loading creator...' : createdByLabel}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="e.g. Q4 packaging restock"
-              className="mt-1 h-auto w-full text-xs lg:text-sm"
-              readOnly
-            />
-             {creatorError && (
-              <p className="mt-1 text-xs text-red-600">{creatorError}</p>
-            )}
-          </label>
-        
-          <label className="text-xs font-medium text-gray-800">
-            Needed by
-
-            <Input
-              type="date"
-              value={neededBy}
-              onChange={(event) => setNeededBy(event.target.value)}
-              className="mt-1 h-auto w-full text-xs lg:text-sm"
-            />
-          </label>
-
-          <label className="text-xs font-medium text-gray-800">
+          <label className="text-xs font-medium text-foreground">
             Delivery location <span className="text-red-500">*</span>
             <Select
-              value={deliveryWarehouse}
+              value={deliveryWarehouse || undefined}
               onValueChange={(value) => {
                 setDeliveryWarehouse(value)
                 setDeliveryTouched(true)
               }}
             >
-              <SelectTrigger className="mt-1 h-6 w-full text-xs lg:text-sm">
+              <SelectTrigger className="mt-1 h-8 w-full px-2 text-xs">
                 <SelectValue placeholder="Select a warehouse" />
               </SelectTrigger>
               <SelectContent>
@@ -702,18 +674,38 @@ export default function NewPurchaseOrderPage() {
                 ))}
               </SelectContent>
             </Select>
-            <span className="mt-1 block text-[10px] font-normal text-gray-500">
-              Every line goes here unless you choose a different warehouse on that line.
-            </span>
           </label>
+
+          <div className="text-xs font-medium text-foreground">
+            Currency
+            <p className="mt-1 flex h-8 items-center rounded-md border border-input bg-muted px-2 text-xs text-muted-foreground">{orderCurrency || '—'}</p>
+          </div>
+
+          <label className="text-xs font-medium text-foreground">
+            Needed by
+            <Input
+              type="date"
+              value={neededBy}
+              onChange={(event) => setNeededBy(event.target.value)}
+              className="mt-1 h-8 w-full text-xs"
+            />
+          </label>
+
+          <div className="text-xs font-medium text-foreground">
+            Created by
+            <p className="mt-1 flex h-8 items-center truncate rounded-md border border-input bg-muted px-2 text-xs text-muted-foreground">
+              {isLoadingCreator ? 'Loading creator...' : createdByLabel || '—'}
+            </p>
+            {creatorError && <span className="mt-1 block text-xs font-normal text-red-600">{creatorError}</span>}
+          </div>
         </div>
 
-        <div className="flex grow flex-col overflow-hidden">
+        <div className="flex min-h-0 grow flex-col overflow-hidden">
           {catalogError && (
             <p className="mb-2 text-xs text-red-600">{catalogError}</p>
           )}
           {catalogLoading || sourceRfqLoading || draftLoading ? (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               {draftLoading
                 ? 'Loading purchase order draft...'
                 : sourceRfqLoading
@@ -727,6 +719,9 @@ export default function NewPurchaseOrderPage() {
               catalog={catalog}
               branchCurrencyCode={branchCurrencyCode}
               branchCurrencySymbol={branchCurrencySymbol}
+              branchId={branchId}
+              warehouseId={deliveryWarehouse}
+              warehouseLabel={branchWarehouses.find((warehouse) => warehouse.id === deliveryWarehouse)?.name || 'this branch'}
               warehouses={branchWarehouses}
               orderWarehouseId={deliveryWarehouse}
               onClearAll={clearAllLines}
@@ -742,16 +737,9 @@ export default function NewPurchaseOrderPage() {
               {canOverrideCurrency && (
                 <div className="flex flex-wrap gap-3">
                   {unresolvedCurrencies.map((code) => (
-                    <label key={code} className="text-xs font-medium text-gray-800">
-                      {/* Same convention as the branch's own configured
-                          rates (see allowedCurrencies above): units of
-                          {branchCurrencyCode}, the branch's base
-                          currency, per 1 unit of {code} - not per unit
-                          of orderCurrency, even when orderCurrency is
-                          something else. convertAmount() always pivots
-                          through the branch base, so every rate (branch-
-                          configured or manual) has to speak that same
-                          language for the math to line up. */}
+                    <label key={code} className="text-xs font-medium text-foreground">
+                      {/* Same convention as the branch's own configured rates: units of the branch's base
+                          currency per 1 unit of {code}. convertAmount() always pivots through the branch base. */}
                       {code} rate (units of {branchCurrencyCode || 'branch base currency'} per 1 {code})
                       <Input
                         type="number"
@@ -760,7 +748,7 @@ export default function NewPurchaseOrderPage() {
                         value={manualRates[code] ?? ''}
                         onChange={(event) => setManualRates((current) => ({ ...current, [code]: event.target.value }))}
                         placeholder="e.g. 1600"
-                        className="mt-1 h-auto w-32 text-sm"
+                        className="mt-1 h-8 w-32 text-xs"
                       />
                     </label>
                   ))}
@@ -770,35 +758,38 @@ export default function NewPurchaseOrderPage() {
           )}
         </div>
 
-        <div className="sales-document-summary flex flex-col gap-4 rounded-lg border border-gray-200 bg-gray-50/60 p-5 sm:flex-row sm:items-start sm:justify-between">
-          <label className="flex-1 text-xs font-medium text-gray-700">
-            Notes
-
-            <Textarea
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              placeholder={
-                sourceRfqNumber
-                  ? 'Notes for the supplier...'
-                  : 'Reason, delivery details, or approval notes...'
-              }
-              className="mt-1 min-h-20 bg-white text-xs"
-            />
-          </label>
-
-          <div className="w-full max-w-xs shrink-0 sm:ml-auto">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-gray-800">
-                Estimated total
-              </span>
-
-              <span className="text-2xl font-bold tracking-tight text-slate-900">
-                {formatCurrency(total, branchCurrencyCode, branchCurrencySymbol)}
-              </span>
-            </div>
+        <div className="flex shrink-0 flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <Input
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder={sourceRfqNumber ? 'Notes for the supplier (optional)' : 'Notes (optional)'}
+            aria-label="Notes"
+            className="h-8 w-full text-xs sm:max-w-md"
+          />
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <p className="text-xs text-muted-foreground">
+              Estimated total <span className="ml-1 text-sm font-semibold text-foreground">{formatCurrency(total, branchCurrencyCode, branchCurrencySymbol)}</span>
+            </p>
+            <Button type="button" variant="outline" className="h-8 text-xs" disabled={busy} onClick={handleSaveDraft}>
+              {saving ? 'Saving...' : 'Save as draft'}
+            </Button>
+            <Button type="submit" className="h-8 bg-core text-xs text-white" disabled={busy}>
+              {saving ? 'Creating...' : 'Create purchase order'}
+            </Button>
           </div>
         </div>
       </form>
+
+      <SupplierCreateSheet
+        open={supplierSheetOpen}
+        onOpenChange={setSupplierSheetOpen}
+        companyId={companyId}
+        branchId={branchId}
+        onCreated={(supplier) => {
+          setCreatedSupplier(supplier)
+          setSupplierId(supplier.id)
+        }}
+      />
     </div>
   )
 }

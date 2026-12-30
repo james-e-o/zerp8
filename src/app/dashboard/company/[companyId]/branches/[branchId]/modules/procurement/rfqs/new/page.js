@@ -7,12 +7,15 @@ import { toast } from 'sonner'
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { usePurchaseCatalog, useSuppliers } from '@/components/modules/procurement/purchase-catalog'
+import SupplierCreateSheet from '@/components/modules/procurement/supplier-create-sheet'
 import { useBranchWarehouses } from '@/components/modules/procurement/use-branch-warehouses'
 import RfqLineItemsTable from '@/components/modules/procurement/rfq-line-items-table'
 import { callRfqRpc, getRfqId } from '@/components/modules/procurement/rfq-utils'
 
 const blankLine = () => ({ variantId: '', quantity: 1, targetCost: '', notes: '' })
+const CREATE_SUPPLIER_OPTION = '__create_supplier__'
 
 export default function NewRfqPage() {
   const router = useRouter()
@@ -31,16 +34,21 @@ export default function NewRfqPage() {
   const [items, setItems] = useState([blankLine()])
   const [saving, setSaving] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const [supplierSheetOpen, setSupplierSheetOpen] = useState(false)
+  const [createdSupplier, setCreatedSupplier] = useState(null)
 
   const { suppliers, loading: suppliersLoading, error: suppliersError } = useSuppliers(companyId)
   const { catalog, loading: catalogLoading, error: catalogError } = usePurchaseCatalog(branchId)
+  const suppliersForSelect = useMemo(() => {
+    if (!createdSupplier || suppliers.some((supplier) => supplier.id === createdSupplier.id)) return suppliers
+    return [...suppliers, createdSupplier].sort((a, b) => a.name.localeCompare(b.name))
+  }, [createdSupplier, suppliers])
 
   const duplicateProductKeys = useMemo(() => {
     const counts = new Map()
     items.forEach((item) => {
       if (!item.variantId) return
-      const productKey = catalog.find((variant) => variant.id === item.variantId)?.productId || item.variantId
-      counts.set(productKey, (counts.get(productKey) || 0) + 1)
+      counts.set(item.variantId, (counts.get(item.variantId) || 0) + 1)
     })
     return [...counts].filter(([, count]) => count > 1).map(([id]) => id)
   }, [items, catalog])
@@ -66,6 +74,16 @@ export default function NewRfqPage() {
 
   const submit = async (complete) => {
     setSubmitError('')
+    if (complete && suppliersForSelect.length === 0) {
+      if (suppliersLoading) {
+        const message = 'Suppliers are still loading. Please try again.'
+        setSubmitError(message)
+        toast.error(message)
+        return
+      }
+      setSupplierSheetOpen(true)
+      return
+    }
     if (complete && !supplierId) {
       const message = 'Select a supplier.'
       setSubmitError(message)
@@ -73,7 +91,7 @@ export default function NewRfqPage() {
       return
     }
     if (duplicateProductKeys.length > 0) {
-      const message = 'Each product can appear only once on an RFQ.'
+      const message = 'Each variant can appear only once on an RFQ.'
       setSubmitError(message)
       toast.error(message)
       return
@@ -152,16 +170,32 @@ export default function NewRfqPage() {
           </label>
           <label className="text-xs font-medium text-foreground">
             Supplier <span className="text-red-500">*</span>
-            <select
-              value={supplierId}
-              onChange={(event) => setSupplierId(event.target.value)}
-              className="mt-1 h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+            <Select
+              value={supplierId || undefined}
+              onValueChange={(value) => {
+                if (value === CREATE_SUPPLIER_OPTION) {
+                  setSupplierSheetOpen(true)
+                  return
+                }
+                setSupplierId(value)
+              }}
             >
-              <option value="">{suppliersLoading ? 'Loading suppliers...' : 'Select supplier'}</option>
-              {suppliers.map((supplier) => (
-                <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
-              ))}
-            </select>
+              <SelectTrigger className="mt-1 h-8 w-full px-2 text-xs">
+                <SelectValue placeholder={suppliersLoading ? 'Loading suppliers...' : 'Select supplier'} />
+              </SelectTrigger>
+              <SelectContent>
+                {suppliersForSelect.map((supplier) => (
+                  <SelectItem key={supplier.id} value={supplier.id}>{supplier.name}</SelectItem>
+                ))}
+                <SelectSeparator />
+                <SelectItem
+                  value={CREATE_SUPPLIER_OPTION}
+                  className="h-6 rounded-sm py-0 text-[11px] font-normal text-muted-foreground"
+                >
+                  Create one
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </label>
           <label className="text-xs font-medium text-foreground">
             Delivery warehouse
@@ -226,6 +260,17 @@ export default function NewRfqPage() {
           </div>
         </div>
       </form>
+
+      <SupplierCreateSheet
+        open={supplierSheetOpen}
+        onOpenChange={setSupplierSheetOpen}
+        companyId={companyId}
+        branchId={branchId}
+        onCreated={(supplier) => {
+          setCreatedSupplier(supplier)
+          setSupplierId(supplier.id)
+        }}
+      />
     </div>
   )
 }
