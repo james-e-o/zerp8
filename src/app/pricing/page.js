@@ -1,407 +1,324 @@
-'use client'
-import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Check } from "lucide-react";
-import Link from "next/link";
-import supabase from "@/config/supabaseClient";
-import LandingHeader from "@/components/landing-header";
-import { Spinner } from "@/components/ui/spinner";
+import Link from 'next/link'
+import {
+  ArrowRight,
+  Boxes,
+  Building2,
+  Calculator,
+  FileText,
+  Sparkles,
+  Users,
+} from 'lucide-react'
 
-const Pricing = () => {
-  const [dropState, setDropState] = useState(false);
-  const [billingPeriod, setBillingPeriod] = useState("monthly");
-  const [plans, setPlans] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+import PublicHeader from '@/components/public-header'
 
-  useEffect(() => {
-    document.onpointerdown = ({ target }) => {
-      if (dropState && target.closest('div#drop-box')) return;
-      else if (dropState) {
-        setDropState(!dropState);
-      }
-    };
-  });
+const bundles = [
+  {
+    name: 'Company Core',
+    price: 'Free',
+    interval: 'to start',
+    description: 'The company foundation, with essential capacity included.',
+    features: ['One Head Office branch', 'One default warehouse per branch', 'Add capacity as your company grows'],
+    icon: Building2,
+    featured: false,
+  },
+  {
+    name: 'Core Commerce and Inventory',
+    price: '$50',
+    interval: 'per covered branch / month',
+    description: 'The connected tools for day-to-day branch operations.',
+    features: ['Products', 'Procurement', 'Inventory', 'Sales'],
+    icon: Boxes,
+    featured: true,
+  },
+  {
+    name: 'Accounting',
+    price: '$15',
+    interval: 'per covered branch / month',
+    description: 'Keep branch accounting connected to operational activity.',
+    features: ['Head Office included', 'Company Accounting included once a branch is covered'],
+    icon: Calculator,
+    featured: false,
+  },
+  {
+    name: 'CRM',
+    price: '$9',
+    interval: 'per covered branch / month',
+    description: 'Customer relationship tools for the branches you choose.',
+    features: ['Choose which branches are covered', 'Contact capacity is selected separately'],
+    icon: Users,
+    featured: false,
+  },
+  {
+    name: 'Invoices',
+    price: '$5',
+    interval: 'per covered branch / month',
+    description: 'Add invoicing where your business needs it.',
+    features: ['Choose which branches are covered', 'Works alongside your selected modules'],
+    icon: FileText,
+    featured: false,
+  },
+  {
+    name: 'Zerp8 AI',
+    price: '$30',
+    interval: 'per company / month',
+    description: 'Company-level AI access at one flat monthly price.',
+    features: ['Not charged per branch', 'Not included in free trials', 'AI credits are selected separately'],
+    icon: Sparkles,
+    featured: false,
+  },
+]
 
-  // Fetch plans and pricing from database
-  useEffect(() => {
-    async function fetchPlans() {
-      try {
-        setIsLoading(true);
+const capacities = [
+  {
+    name: 'Extra branches',
+    price: '$8',
+    unit: 'per branch / month',
+    detail: 'The first branch is Head Office and is included. Up to 100 branches total.',
+  },
+  {
+    name: 'Staff seats',
+    price: '$3',
+    unit: 'per seat / month',
+    detail: 'Staff seats are paid capacity; no seats are included. Up to 1,000 seats.',
+  },
+  {
+    name: 'Extra warehouses',
+    price: '$4',
+    unit: 'per warehouse / month',
+    detail: 'Each branch’s default warehouse is included. Up to 50 extra warehouses.',
+  },
+]
 
-        // Fetch all plans except trial
-        const { data: plansData, error: plansError } = await supabase
-          .from("plans")
-          .select("*")
-          .neq("key", "trial")
-          .order("created_at", { ascending: true });
+const faqs = [
+  {
+    question: 'How is the total calculated?',
+    answer:
+      'Bundle prices are added together. Branch-level bundles are multiplied by the branches and future slots you cover. Extra capacity and selected tiers are added separately. The checkout preview shows the complete price before you pay.',
+  },
+  {
+    question: 'Can I change branch coverage during a subscription?',
+    answer:
+      'You can add coverage during the current period; the change is prorated and keeps the same period end date. Removing coverage or moving it to another branch takes effect at renewal.',
+  },
+  {
+    question: 'What happens when a subscription period ends?',
+    answer:
+      'There are two days of full access after the end date. After that, the company becomes read-only: existing records remain available to view and export, but they cannot be changed. Nothing is deleted.',
+  },
+  {
+    question: 'Do discounts continue at renewal?',
+    answer:
+      'A Pioneer discount, when granted, is 50% off for life and is limited to 10 companies. Permanent promo benefits continue at renewal; dated campaigns and seasonal codes do not automatically renew. Seasonal codes apply to a company’s first paid subscription only. Unless stacking is enabled, only the best eligible discount applies.',
+  },
+  {
+    question: 'What is the refund window?',
+    answer:
+      'Refund requests must be made within 24 hours of payment. A company may receive one refund in a 90-day period; repeat requests may require manual review. Bank-transfer payments, payments that cannot be verified by the payment provider, and payments already refunded are not refundable.',
+  },
+]
 
-        if (plansError) throw plansError;
-
-        // Fetch all pricing
-        const { data: pricingData, error: pricingError } = await supabase
-          .from("core_plan_pricing")
-          .select("*");
-
-        if (pricingError) throw pricingError;
-
-        // Combine plans with their pricing
-        const combinedPlans = plansData.map((plan) => {
-          try {
-                  let monthlyPrice = pricingData.find((p) => {
-              return Number(p.plan_id) === Number(plan.id) && p.interval === "monthly";
-            });
-
-            let annualPrice = pricingData.find((p) => {
-              return Number(p.plan_id) === Number(plan.id) && p.interval === "yearly";
-            });
-
-
-            // Safely parse features
-            let parsedFeatures = [];
-            if (plan.features) {
-              try {
-                // If it's already an array, use it; otherwise parse as JSON
-                parsedFeatures = Array.isArray(plan.features) 
-                  ? plan.features 
-                  : JSON.parse(plan.features);
-              } catch (e) {
-                // If parsing fails, treat as empty array
-                parsedFeatures = [];
-              }
-            }
-
-            return {
-              key: plan.key,
-              title: plan.title,
-              description: plan.description,
-              features: parsedFeatures,
-              badge: plan.badge || "",
-              highlight: plan.highlight || false,
-              ctaLabel: plan.ctaLabel || "Get started",
-              disabled: plan.disabled || false,
-              footerNote: plan.footer_note || "",
-              // Pricing
-              monthlyPrice: monthlyPrice?.cost ?? 0,
-              monthlyOriginalPrice: monthlyPrice?.base_price ?? 0,
-              annualPrice: annualPrice?.cost ?? 0,
-              annualOriginalPrice: annualPrice?.base_price ?? 0,
-            };
-          } catch (err) {
-            console.error(`Error processing plan ${plan.key}:`, err);
-            return {
-              key: plan.key,
-              title: plan.title,
-              description: plan.description,
-              features: [],
-              badge: plan.badge || "",
-              highlight: plan.highlight || false,
-              ctaLabel: plan.ctaLabel || "Get started",
-              disabled: plan.disabled || false,
-              footerNote: plan.footer_note || "",
-              monthlyPrice: 0,
-              monthlyOriginalPrice: 0,
-              annualPrice: 0,
-              annualOriginalPrice: 0,
-            };
-          }
-        });
-
-        setPlans(combinedPlans);
-        setError(null);
-      } catch (err) {
-        console.error("Error fetching plans:", err);
-        setError("Failed to load pricing plans");
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    fetchPlans();
-  }, []);
-
-  if (isLoading) {
-    return (
-      <div className="w-full h-screen flex items-center justify-center bg-white">
-        <Spinner className="size-8 text-core" spinning={true} />
-      </div>
-    );
-  }
-
+export default function PricingPage() {
   return (
-    <div className="relative w-full h-screen overflow-y-auto overflow-x-clip z-0 bg-white">
-      <LandingHeader />
+    <div className="h-svh w-full overflow-x-hidden overflow-y-auto bg-[#f7f7f4] font-Inter text-[#17192a] antialiased">
+      <PublicHeader activePage="pricing" />
 
-      {/* Hero Section */}
-      <section className="relative bg-linear-to-br from-core via-core/95 to-core/90 text-white overflow-hidden">
-        {/* Background Decorations */}
-        <div className="absolute inset-0 pointer-events-none">
-          {/* Glow layers */}
-          <div className="absolute -top-40 -right-40 size-128 bg-army/25 rounded-full blur-[140px]" />
-          <div className="absolute -bottom-40 -left-40 size-120 bg-army/15 rounded-full blur-[120px]" />
+      <main>
+        <section className="px-5 pb-12 pt-14 sm:px-8 sm:pb-16 sm:pt-20">
+          <div className="mx-auto max-w-[1120px]">
+            <p className="text-[10px] font-bold tracking-[0.13em] text-[#5148e5]">PLANS &amp; PRICING</p>
+            <div className="mt-5 grid gap-7 md:grid-cols-[1.2fr_0.8fr] md:items-end md:gap-16">
+              <h1 className="m-0 max-w-[720px] text-[clamp(42px,7vw,68px)] font-medium leading-[1.02] tracking-[-0.07em]">
+                Start with what you need. <span className="text-[#5148e5]">Grow branch by branch.</span>
+              </h1>
+              <p className="m-0 max-w-[420px] text-[13px] leading-7 text-[#666b7d]">
+                One company subscription brings your chosen modules, branch coverage, and capacity together. Add
+                the tools you need and see the full price before checkout.
+              </p>
+            </div>
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-[11px] text-[#666b7d]">
+              <span className="font-semibold text-[#17192a]">USD monthly list prices</span>
+              <span>Annual plans use the current billing discount</span>
+              <span>Final prices are confirmed in the checkout preview</span>
+            </div>
+          </div>
+        </section>
 
-          {/* Floating boxes */}
-          <div className="absolute top-24 left-16 w-6 h-6 border border-white/40 rounded-sm" />
-          <div className="absolute top-40 left-32 w-10 h-10 border border-white/35 rounded-md" />
-          <div className="absolute top-20 right-40 w-8 h-8 border border-white/30 rounded-sm" />
-          <div className="absolute top-56 right-24 w-14 h-14 border border-white/30 rounded-lg" />
+        <section aria-labelledby="bundles-heading" className="border-y border-[#e7e7e2] bg-white px-5 py-12 sm:px-8 sm:py-16">
+          <div className="mx-auto max-w-[1120px]">
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-[9px] font-bold tracking-[0.11em] text-[#8a8d98]">CHOOSE YOUR MODULES</p>
+                <h2 id="bundles-heading" className="mb-0 mt-2 text-3xl font-medium tracking-[-0.05em] sm:text-4xl">
+                  Clear monthly list prices.
+                </h2>
+              </div>
+              <p className="m-0 max-w-[390px] text-[11px] leading-5 text-[#777b88]">
+                Branch-level modules are priced only for the branches you cover. Zerp8 AI is a flat company price.
+              </p>
+            </div>
 
-          <div className="absolute bottom-32 left-28 w-12 h-12 border border-white/30 rounded-md" />
-          <div className="absolute bottom-24 right-36 w-6 h-6 border border-white/35 rounded-sm" />
-          <div className="absolute bottom-44 right-16 w-10 h-10 border border-white/30 rounded-md" />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {bundles.map(({ name, price, interval, description, features, icon: Icon, featured }) => (
+                <article
+                  key={name}
+                  className={`flex min-h-[250px] flex-col border p-4 sm:p-5 ${
+                    featured ? 'border-[#5148e5]/40 bg-[#f6f5ff]' : 'border-[#e9e9ed] bg-[#fbfbfd]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={`grid size-9 place-items-center rounded ${featured ? 'bg-[#eae8ff] text-[#5148e5]' : 'bg-white text-[#5148e5]'}`}>
+                      <Icon size={18} />
+                    </span>
+                    {featured && (
+                      <span className="rounded bg-[#5148e5] px-2 py-1 text-[9px] font-semibold text-white">
+                        Core bundle
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mb-1 mt-5 text-[14px] font-semibold">{name}</h3>
+                  <p className="m-0 min-h-10 text-[10px] leading-5 text-[#777b88]">{description}</p>
+                  <div className="mt-4 flex items-baseline gap-2">
+                    <span className="text-[28px] font-semibold tracking-tight">{price}</span>
+                    <span className="text-[10px] text-[#777b88]">{interval}</span>
+                  </div>
+                  <ul className="mt-4 space-y-2 border-t border-[#e9e9ed] pt-3">
+                    {features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2 text-[10px] leading-5 text-[#565a6b]">
+                        <span aria-hidden="true" className="mt-[7px] size-1 shrink-0 rounded-full bg-[#5148e5]" />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
 
-          {/* Bubble dots */}
-          <div className="absolute top-52 left-24 w-2 h-2 bg-amber-500/60 rounded-full" />
-          <div className="absolute top-60 left-60 w-1.5 h-1.5 bg-amber-500/50 rounded-full" />
-          <div className="absolute top-36 right-64 w-2 h-2 bg-amber-500/60 rounded-full" />
-
-          <div className="absolute bottom-40 left-52 w-2 h-2 bg-amber-500/50 rounded-full" />
-          <div className="absolute bottom-28 right-52 w-1.5 h-1.5 bg-amber-500/60 rounded-full" />
-          <div className="absolute bottom-60 right-24 w-2 h-2 bg-amber-500/50 rounded-full" />
-        </div>
-
-        {/* Content */}
-        <div className="relative z-10 max-w-6xl mx-auto px-6 md:px-10 lg:px-12 py-16 md:py-24">
-          <div className="text-center">
-            <h1 className="font-ClashDisplay text-3xl md:text-4xl lg:text-5xl font-medium tracking-tight mb-4 leading-tight">
-              Choose the Right Plan for Your Company
-            </h1>
-
-            <p className="text-xs md:text-base text-white/75 mb-10 max-w-xl mx-auto leading-relaxed">
-              Flexible pricing designed for businesses of all sizes. Each plan is applied per company, so you can manage multiple businesses with ease.
+            <p className="mb-0 mt-5 text-[10px] leading-5 text-[#777b88]">
+              CRM contact capacity and AI credits use selectable tiers. Accounting is $15 per covered branch;
+              Head Office is included, and Company Accounting is included once at least one branch is covered.
             </p>
-
-            {/* Steps visual */}
-            <div className="flex flex-wrap justify-center items-center gap-4 text-base text-white">
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 flex items-center justify-center rounded-full bg-white/15">
-                  1
-                </span>
-                <span>Create account</span>
-              </div>
-
-              <span className="opacity-50">→</span>
-
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 flex items-center justify-center rounded-full bg-white/15">
-                  2
-                </span>
-                <span>Create company</span>
-              </div>
-
-              <span className="opacity-50">→</span>
-
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 flex items-center justify-center rounded-full bg-white/15">
-                  3
-                </span>
-                <span>Choose plan</span>
-              </div>
-
-              <span className="opacity-50">→</span>
-
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 flex items-center justify-center rounded-full bg-white/15">
-                  4
-                </span>
-                <span>Run Your Business</span>
-              </div>
-            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Main Content */}
-      <main className=" mx-10 px-6 py-16 md:py-20">
-        {/* Billing Toggle */}
-        <div className="flex justify-center mb-12">
-          <div className="inline-flex rounded-full border-2 border-gray-200 bg-gray-50 p-1 gap-1">
-            <button
-              onClick={() => setBillingPeriod("monthly")}
-              className={`px-6 py-2 rounded-full font-semibold text-sm transition-all ${
-                billingPeriod === "monthly"
-                  ? "bg-core text-white shadow-md"
-                  : "text-gray-700 hover:text-core"
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              onClick={() => setBillingPeriod("annual")}
-              className={`px-6 py-2 rounded-full font-semibold text-sm transition-all ${
-                billingPeriod === "annual"
-                  ? "bg-core text-white shadow-md"
-                  : "text-gray-700 hover:text-core"
-              }`}
-            >
-              Annual
-            </button>
-          </div>
-        </div>
-
-        {/* Pricing Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-          {error ? (
-            <div className="col-span-full text-center py-16">
-              <p className="text-red-600 text-lg mb-6">{error}</p>
-              <Button onClick={() => window.location.reload()} className="bg-core text-white hover:bg-core/90">
-                Retry
-              </Button>
+        <section aria-labelledby="capacity-heading" className="px-5 py-12 sm:px-8 sm:py-16">
+          <div className="mx-auto max-w-[1120px]">
+            <div className="mb-7 max-w-[580px]">
+              <p className="text-[9px] font-bold tracking-[0.11em] text-[#8a8d98]">CAPACITY ADD-ONS</p>
+              <h2 id="capacity-heading" className="mb-2 mt-2 text-3xl font-medium tracking-[-0.05em] sm:text-4xl">
+                Add room as your team grows.
+              </h2>
+              <p className="m-0 text-[11px] leading-6 text-[#666b7d]">
+                Capacity controls how much your company can have. Coverage controls where each branch-level module
+                works. They are separate.
+              </p>
             </div>
-          ) : (
-            plans.map((plan) => (
-              <PricingCard
-                key={plan.key}
-                planKey={plan.key}
-                title={plan.title}
-                description={plan.description}
-                price={
-                  billingPeriod === "monthly" ? plan.monthlyPrice : plan.annualPrice
-                }
-                originalPrice={
-                  billingPeriod === "monthly"
-                    ? plan.monthlyOriginalPrice
-                    : plan.annualOriginalPrice
-                }
-                period={billingPeriod}
-                features={plan.features}
-                badge={plan.badge}
-                highlight={plan.highlight}
-                ctaLabel={plan.ctaLabel}
-                disabled={plan.disabled}
-                footerNote={plan.footerNote}
-              />
-            ))
-          )}
-        </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              {capacities.map(({ name, price, unit, detail }) => (
+                <article key={name} className="border border-[#e3e2e8] bg-white p-4 sm:p-5">
+                  <h3 className="m-0 text-[12px] font-semibold">{name}</h3>
+                  <p className="mb-1 mt-4 text-2xl font-semibold tracking-tight">{price}</p>
+                  <p className="m-0 text-[10px] font-medium text-[#5148e5]">{unit}</p>
+                  <p className="mb-0 mt-3 text-[10px] leading-5 text-[#777b88]">{detail}</p>
+                </article>
+              ))}
+            </div>
+            <p className="mb-0 mt-4 text-[10px] leading-5 text-[#777b88]">
+              Capacity can’t be lowered below what already exists. Reductions take effect at renewal.
+            </p>
+          </div>
+        </section>
 
-        {/* Bottom CTA Section */}
-        <div className="mt-16 text-center">
-          <p className="text-gray-600 mb-4">Questions about our plans?</p>
-          <Button className="bg-core text-white hover:bg-core/90 px-8 py-3">
-            Contact Our Team
-          </Button>
-        </div>
-      </main>
-    </div>
-  );
-};
-
-export default Pricing;
-
-
-const PricingCard = ({
-  planKey,
-  title,
-  description,
-  price,
-  originalPrice,
-  period,
-  features,
-  badge,
-  highlight = false,
-  ctaLabel,
-  disabled = false,
-  footerNote,
-}) => {
-  return (
-    <div
-      className={`relative rounded-2xl h-full transition-all duration-300 ${
-        highlight
-          ? "bg-linear-to-br from-core to-core/90 text-white shadow-2xl scale-105 md:scale-100"
-          : "bg-white border-2 border-gray-100 hover:border-army/20 shadow-lg"
-      } ${disabled ? "opacity-75" : ""}`}
-    >
-      {badge && (
-        <div className="absolute top-0 left-0 right-0 rounded-t-2xl bg-linear-to-r from-army to-army/80 text-white text-center py-2 font-semibold text-sm">
-          {badge}
-        </div>
-      )}
-
-      <div className="p-8 pt-12">
-        <h3 className={`font-Clash text-2xl font-bold mb-2`}>
-          {title}
-        </h3>
-
-        <p className={`text-sm mb-6 ${highlight ? "text-white/80" : "text-gray-600"}`}>
-          {description}
-        </p>
-
-        {/* Price */}
-        <div className="mb-6">
-          {planKey === "custom" ? (
-            <p className="text-lg font-semibold">Contact us</p>
-          ) : price !== null ? (
-            <>
-              <div className="flex items-baseline gap-2">
-                <span className={`text-4xl font-bold`}>
-                  ${price.toLocaleString()}
-                </span>
-                <span className="text-sm opacity-70">/mo</span>
-              </div>
-
-              {originalPrice && (
-                <p className="text-sm line-through opacity-60 mt-2">
-                  ${originalPrice.toLocaleString()}
+        <section aria-labelledby="coverage-heading" className="border-y border-[#e7e7e2] bg-white px-5 py-12 sm:px-8 sm:py-16">
+          <div className="mx-auto grid max-w-[1120px] gap-8 md:grid-cols-[0.8fr_1.2fr] md:gap-16">
+            <div>
+              <p className="text-[9px] font-bold tracking-[0.11em] text-[#8a8d98]">HOW COVERAGE WORKS</p>
+              <h2 id="coverage-heading" className="mb-3 mt-2 text-3xl font-medium tracking-[-0.05em] sm:text-4xl">
+                Choose where each module works.
+              </h2>
+              <p className="m-0 text-[11px] leading-6 text-[#666b7d]">
+                Each branch-level module must cover at least one branch. You choose the branches during plan setup;
+                module pricing follows that coverage.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <article className="border border-[#e9e9ed] bg-[#fbfbfd] p-4">
+                <h3 className="m-0 text-[11px] font-semibold">Plan for future branches</h3>
+                <p className="mb-0 mt-2 text-[10px] leading-5 text-[#777b88]">
+                  Buy extra branch capacity and select empty slots on module cards. Those slots are prepaid; a new
+                  branch takes the first available slot and its selected modules.
                 </p>
-              )}
-            </>
-          ) : (
-            <p className="text-lg font-semibold">Contact us</p>
-          )}
-        </div>
+              </article>
+              <article className="border border-[#e9e9ed] bg-[#fbfbfd] p-4">
+                <h3 className="m-0 text-[11px] font-semibold">Change a plan with clarity</h3>
+                <p className="mb-0 mt-2 text-[10px] leading-5 text-[#777b88]">
+                  During a period, a plan can grow through a prorated change. Branches can be removed or coverage
+                  moved at renewal.
+                </p>
+              </article>
+              <article className="border border-[#e9e9ed] bg-[#fbfbfd] p-4 sm:col-span-2">
+                <h3 className="m-0 text-[11px] font-semibold">One company, one subscription period</h3>
+                <p className="mb-0 mt-2 text-[10px] leading-5 text-[#777b88]">
+                  Your company’s modules and capacity share one subscription and one period end date. Annual billing
+                  covers 12 months and uses the current annual discount. When changing a plan, unused time is
+                  accounted for in the new period; the checkout preview shows the amount and dates before you confirm.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
 
-        {/* CTA */}
-        {disabled ? (
-          <Button
-            disabled
-            className={`w-full py-3 font-semibold rounded-lg mb-8 opacity-50 cursor-not-allowed ${
-              highlight
-                ? "bg-white text-core"
-                : "bg-gray-900 text-white"
-            }`}
-          >
-            {ctaLabel}
-          </Button>
-        ) : (
-          <Link href="/accounts/signup">
-            <Button
-              className={`w-full py-3 font-semibold rounded-lg mb-8 transition-all ${
-                highlight
-                  ? "bg-white text-core hover:bg-gray-50"
-                  : "bg-gray-900 text-white hover:bg-gray-800"
-              }`}
+        <section aria-labelledby="faq-heading" className="px-5 py-12 sm:px-8 sm:py-16">
+          <div className="mx-auto grid max-w-[1120px] gap-8 md:grid-cols-[0.65fr_1.35fr] md:gap-16">
+            <div>
+              <p className="text-[9px] font-bold tracking-[0.11em] text-[#8a8d98]">BILLING DETAILS</p>
+              <h2 id="faq-heading" className="mb-2 mt-2 text-3xl font-medium tracking-[-0.05em] sm:text-4xl">
+                Good to know.
+              </h2>
+              <p className="m-0 text-[11px] leading-6 text-[#666b7d]">
+                Eligible companies may have a seven-day free trial. Zerp8 AI is not included in free trials.
+                Available discounts and payment options are shown during checkout.
+              </p>
+            </div>
+            <div className="divide-y divide-[#e7e6e7] border-y border-[#e7e6e7]">
+              {faqs.map(({ question, answer }) => (
+                <details key={question} className="group py-4">
+                  <summary className="cursor-pointer list-none text-[12px] font-semibold marker:hidden">
+                    {question}
+                  </summary>
+                  <p className="mb-0 mt-2 max-w-[720px] text-[11px] leading-6 text-[#666b7d]">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-[#17192a] px-5 py-10 text-white sm:px-8 sm:py-12">
+          <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-5">
+            <div>
+              <p className="m-0 text-[9px] font-bold tracking-[0.11em] text-[#aaa4ff]">READY WHEN YOU ARE</p>
+              <h2 className="mb-0 mt-2 text-2xl font-medium tracking-[-0.04em] sm:text-3xl">
+                Build a plan around your branches.
+              </h2>
+            </div>
+            <Link
+              href="/accounts/signup"
+              className="inline-flex min-h-11 items-center gap-2 rounded-md bg-white px-4 text-[11px] font-semibold text-[#17192a] transition-colors hover:bg-[#eae8ff]"
             >
-              {ctaLabel}
-            </Button>
+              Get started <ArrowRight size={15} />
+            </Link>
+          </div>
+        </section>
+      </main>
+
+      <footer className="bg-[#151728] px-5 py-6 text-white sm:px-8">
+        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-4">
+          <Link href="/" aria-label="wipify home" className="text-sm font-semibold tracking-tight">wipify</Link>
+          <p className="m-0 text-[10px] text-[#a8a9b5]">Connected tools for growing businesses.</p>
+          <Link href="/about" className="text-[10px] text-[#d6d5e2] hover:text-white">
+            About wipify
           </Link>
-        )}
-
-
-        {/* Features */}
-        <ul className="space-y-3 mb-6">
-          {features.map((feature, idx) => (
-            <li key={idx} className="flex items-start gap-3">
-              <Check size={20} className="text-army mt-0.5" />
-              <span className="text-sm opacity-90">{feature}</span>
-            </li>
-          ))}
-        </ul>
-
-        {/* Footer note */}
-        {footerNote && (
-          <p className="text-xs text-center opacity-60">
-            {footerNote}
-          </p>
-        )}
-      </div>
+        </div>
+      </footer>
     </div>
-  );
-};
-
-
-
-
-
-
-
+  )
+}
