@@ -18,7 +18,7 @@ export default function AboutPage() {
       <header className="sticky top-0 z-40 border-b border-[#17192a]/[0.08] bg-[#f7f7f4]/95 backdrop-blur-md">
         <div className="mx-auto flex h-[68px] w-[calc(100%-36px)] max-w-[1240px] items-center justify-between sm:h-[72px] sm:w-[calc(100%-64px)]">
           <Link href="/" aria-label="wipify home" className="inline-flex shrink-0 items-center gap-2 text-lg font-semibold tracking-tight">
-            <Image src="/wiplee-logo.png" alt="" width={42} height={36} priority className="h-9 w-auto object-contain" />
+            <Image src="/wiplee-logo.png?v=2" alt="" width={42} height={36} priority className="h-9 w-auto object-contain" />
             <span>wipify</span>
           </Link>
           <nav aria-label="Main navigation" className="hidden items-center gap-5 text-[12px] font-medium text-[#565a6b] xl:flex">
@@ -116,14 +116,14 @@ export default function AboutPage() {
             <article className="flex min-h-[220px] items-center gap-5 border border-[#e3e2e8] bg-white p-5 sm:gap-7 sm:p-7">
               <Image
                 src="/cruise.png"
-                alt="Cruise"
+                alt="James"
                 width={160}
                 height={180}
                 className="h-36 w-28 shrink-0 rounded object-cover object-center sm:h-44 sm:w-36"
               />
               <div>
                 <p className="mb-2 text-[9px] font-bold tracking-[0.11em] text-[#8a8d98]">FOUNDER</p>
-                <h3 className="mb-1 mt-0 text-xl font-semibold tracking-tight">Cruise</h3>
+                <h3 className="mb-1 mt-0 text-xl font-semibold tracking-tight">James</h3>
                 <p className="m-0 text-[11px] text-[#777b88]">Owner &amp; CEO</p>
               </div>
             </article>
