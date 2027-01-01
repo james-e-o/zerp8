@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 
 import supabase from '@/config/supabaseClient'
 import ApprovalQueue from '@/components/modules/accounting/approval-queue'
-import { Card, Empty, PageBody, inputCls, btnGhostCls, monthStart } from '@/components/modules/accounting/ui'
+import { Card, Empty, PageBody, inputCls, btnGhostCls } from '@/components/modules/accounting/ui'
 
 const STYLE = { open: 'bg-emerald-50 text-emerald-700', on_hold: 'bg-amber-50 text-amber-700', closed: 'bg-gray-100 text-gray-600' }
 const LABEL = { open: 'Open', on_hold: 'On hold', closed: 'Closed' }
@@ -24,9 +24,7 @@ export default function PeriodsPage() {
     const { data, error } = await supabase.from('acct_periods').select('period_start, period_end, status, status_reason')
       .eq('branch', branchId).order('period_start', { ascending: false }).limit(36)
     if (error) { toast.error(error.message || 'Could not load the periods'); setRows([]) } else {
-      const list = data || []
-      const m = monthStart()
-      setRows(list.some((r) => r.period_start === m) ? list : [{ period_start: m, period_end: null, status: 'open', status_reason: null }, ...list])
+      setRows(data || [])
     }
     setTick((t) => t + 1)
     setLoading(false)
@@ -84,8 +82,8 @@ export default function PeriodsPage() {
         )}
       </Card>
       <p className="text-[11px] text-gray-400">
-        Periods are calendar months. A month on hold is soft closed: normal posting stops, and approved corrections can still be made. Closing needs the earlier months closed first, and only the latest closed month can be reopened, with a reason. A month in a closed accounting year cannot be changed.
-        Closing or reopening needs approval unless you can manage periods or the company has switched approval off (Go-live tab). Every change is recorded with who made it.
+        An accounting period is one calendar month. While a period is on hold, normal posting stops, and approved corrections can still be made. Closing needs the earlier periods closed first, and only the latest closed period can be reopened, with a reason. A period in a closed accounting year cannot be changed.
+        Closing or changing a period needs approval unless you can manage periods or the company has switched approval off (Go-live tab). Every change is recorded with who made it.
       </p>
     </PageBody>
   )

@@ -30,6 +30,12 @@ function PeriodCard() {
   useEffect(() => {
     ;(async () => {
       const month = today().slice(0, 8) + '01'
+      const live = await supabase.rpc('acct_go_live_status', { p_company: companyId })
+      if (live.error) toast.error(live.error.message || 'Could not check whether accounting is live')
+      const row = (live.data || []).find((b) => b.branch_id === branchId)
+      // Not live: there are no periods and no year to show. Never invent a current month.
+      if (!row?.is_live) { setInfo({ live: false }); return }
+
       const [cur, last, yrs] = await Promise.all([
         supabase.from('acct_periods').select('status').eq('branch', branchId).eq('period_start', month).maybeSingle(),
         supabase.from('acct_periods').select('period_start').eq('branch', branchId).eq('status', 'closed').order('period_start', { ascending: false }).limit(1).maybeSingle(),
@@ -41,12 +47,27 @@ function PeriodCard() {
       const list = yrs.data || []
       const thisYear = list.find((r) => r.year_start <= today() && today() <= r.year_end)
       const needs = list.find((r) => r.year_status === 'to_close')
-      setInfo({ month, status: cur.data?.status || 'open', last: last.data?.period_start || null, yearName: thisYear?.year_name || '', yearStatus: thisYear?.year_status || 'in_progress', needs: needs?.year_name || null })
+      setInfo({ live: true, month, status: cur.data?.status || null, last: last.data?.period_start || null, yearName: thisYear?.year_name || '', yearStatus: thisYear?.year_status || null, needs: needs?.year_name || null })
     })()
-  }, [branchId])
+  }, [branchId, companyId])
 
   if (!info) return null
   const settings = `/dashboard/company/${companyId}/branches/${branchId}/modules/accounting/settings`
+
+  if (!info.live) {
+    return (
+      <Card>
+        <div className="flex items-center justify-between gap-3 px-3 py-3">
+          <div>
+            <h3 className="text-xs font-semibold text-slate-900">Accounting period</h3>
+            <p className="mt-1 text-xs text-gray-500">Accounting is not live for this branch yet, so there are no periods and no accounting year to show.</p>
+          </div>
+          <Link className="shrink-0 text-xs text-core hover:underline" href={`${settings}/go-live`}>Go-live settings</Link>
+        </div>
+      </Card>
+    )
+  }
+
   return (
     <Card>
       <div className="flex items-center justify-between border-b border-gray-100 px-3 py-2">
@@ -54,11 +75,14 @@ function PeriodCard() {
         <Link className="text-xs text-core hover:underline" href={`${settings}/periods`}>Manage periods</Link>
       </div>
       <div className="grid gap-3 p-3 sm:grid-cols-3">
-        <div><p className="text-[11px] text-gray-400">Current month ({info.month.slice(0, 7)})</p><p className={`mt-1 text-sm font-semibold ${info.status === 'open' ? 'text-emerald-600' : 'text-amber-600'}`}>{STATUS_LABEL[info.status]}</p></div>
+        <div>
+          <p className="text-[11px] text-gray-400">Current month ({info.month.slice(0, 7)})</p>
+          <p className={`mt-1 text-sm font-semibold ${info.status === 'open' ? 'text-emerald-600' : info.status ? 'text-amber-600' : 'text-gray-500'}`}>{info.status ? STATUS_LABEL[info.status] : 'Nothing posted yet'}</p>
+        </div>
         <div><p className="text-[11px] text-gray-400">Last month closed</p><p className="mt-1 text-sm font-semibold text-slate-900">{info.last ? info.last.slice(0, 7) : 'None yet'}</p></div>
         <div>
           <p className="text-[11px] text-gray-400">Accounting year {info.yearName}</p>
-          <p className="mt-1 text-sm font-semibold text-slate-900">{STATUS_LABEL[info.yearStatus]}</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">{info.yearStatus ? STATUS_LABEL[info.yearStatus] : '—'}</p>
           {info.needs && <Link className="text-[11px] text-amber-600 hover:underline" href={`${settings}/year-end`}>{info.needs} is ready to close</Link>}
         </div>
       </div>

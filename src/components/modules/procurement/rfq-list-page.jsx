@@ -1,8 +1,7 @@
 'use client'
 
 import { useContext, useEffect, useState } from 'react'
-import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
 import { BranchContext } from '@/app/dashboard/company/[companyId]/branches/[branchId]/branchContext'
@@ -18,6 +17,7 @@ import supabase from '@/config/supabaseClient'
 
 export default function RfqListPage({ status = 'all' }) {
   const { u, companyId, branchId } = useParams()
+  const router = useRouter()
   const { currentBranch } = useContext(BranchContext) || {}
   const [rfqs, setRfqs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -82,11 +82,22 @@ export default function RfqListPage({ status = 'all' }) {
               const supplierName = rfq.supplier_name || rfq.supplier?.name || '—'
               const rfqNumber = rfq.rfq_number || '—'
               return (
-                <tr key={rfq.id} className="hover:bg-muted/40">
+                <tr
+                  key={rfq.id}
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => router.push(href)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      router.push(href)
+                    }
+                  }}
+                  aria-label={`Open RFQ ${rfq.name || rfqNumber}`}
+                  className="group cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-core"
+                >
                   <td className="px-3 py-2 font-medium text-foreground">
-                    <Link href={href} className="text-core hover:underline">
-                      {rfq.name || rfqNumber}
-                    </Link>
+                    <span className="text-core group-hover:underline">{rfq.name || rfqNumber}</span>
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">{rfqNumber}</td>
                   <td className="px-3 py-2 text-foreground">{supplierName}</td>

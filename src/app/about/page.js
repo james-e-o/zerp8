@@ -12,6 +12,11 @@ const modules = [
   { name: "Accounting", detail: "Connect financial work to operations.", icon: CircleDollarSign, price: "Paid" },
 ];
 
+// Add a new person here and their card appears automatically, two per row.
+const team = [
+  { name: "James", role: "Owner & CEO", label: "BUILDER", image: "/cruise.png" },
+];
+
 export default function AboutPage() {
   return (
     <div className="h-svh w-full overflow-x-hidden overflow-y-auto bg-[#f7f7f4] font-Inter text-[#17192a] antialiased">
@@ -66,20 +71,23 @@ export default function AboutPage() {
             <p className="m-0 text-[12px] leading-6 text-[#666b7d]">Meet the people building wipify.</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            <article className="flex min-h-[220px] items-center gap-5 border border-[#e3e2e8] bg-white p-5 sm:gap-7 sm:p-7">
-              <Image
-                src="/cruise.png"
-                alt="James"
-                width={160}
-                height={180}
-                className="h-36 w-28 shrink-0 rounded object-cover object-center sm:h-44 sm:w-36"
-              />
-              <div>
-                <p className="mb-2 text-[9px] font-bold tracking-[0.11em] text-[#8a8d98]">BUILDER</p>
-                <h3 className="mb-1 mt-0 text-xl font-semibold tracking-tight">James</h3>
-                <p className="m-0 text-[11px] text-[#777b88]">Owner &amp; CEO</p>
-              </div>
-            </article>
+            {/* Team members: always two per row */}
+            <div className="grid grid-cols-2 content-start gap-4">
+              {team.map((member) => (
+                <article key={member.name} className="flex aspect-square flex-col items-center justify-center border border-[#e3e2e8] bg-white p-3 text-center">
+                  <Image
+                    src={member.image}
+                    alt={member.name}
+                    width={192}
+                    height={192}
+                    className="mb-3 size-20 shrink-0 rounded-full object-cover object-top sm:size-24"
+                  />
+                  <p className="mb-1 mt-0 text-[9px] font-bold tracking-[0.11em] text-[#8a8d98]">{member.label}</p>
+                  <h3 className="m-0 text-base font-semibold tracking-tight">{member.name}</h3>
+                  <p className="m-0 text-[11px] text-[#777b88]">{member.role}</p>
+                </article>
+              ))}
+            </div>
             <article className="flex min-h-[220px] flex-col justify-center border border-dashed border-[#d6d4e4] bg-white p-5 sm:p-7">
               <div className="mb-4 grid size-11 place-items-center rounded-full bg-[#f0efff] text-[#5148e5]">
                 <span aria-hidden="true" className="text-2xl leading-none">+</span>

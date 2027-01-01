@@ -191,6 +191,8 @@ export default function BillForm() {
   const [holds, setHolds] = useState([]) // receipt holds on the selected PO
   const [unlistedItems, setUnlistedItems] = useState([]) // [{ key, name, quantity, price, note }] items not in the catalog
   const [saving, setSaving] = useState(false)
+  // Purchase Settings > Supplier Bills: whether this branch makes the supplier's invoice number compulsory.
+  const [requireInvoiceNumber, setRequireInvoiceNumber] = useState(false)
   // What this supplier holds for us in advance (an overpayment kept as credit).
   // The bill can use it when it is saved.
   const [advanceAvailable, setAdvanceAvailable] = useState(0)
@@ -246,6 +248,25 @@ export default function BillForm() {
   const selectedOrder = orders.find((order) => order.id === purchaseOrderId)
   const poLineItems = selectedOrder?.purchase_order_line_items || []
   const advanceSupplierId = selectedOrder?.supplier?.id
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadBillRules() {
+      const { data, error } = await supabase
+        .from('purchase_settings')
+        .select('branch, require_supplier_invoice_number')
+        .eq('company', companyId)
+        .or(`branch.eq.${branchId},branch.is.null`)
+      if (cancelled || error) return
+      // The branch's own row wins over the company-wide one.
+      const row = (data || []).find((r) => r.branch === branchId) || (data || []).find((r) => r.branch == null)
+      setRequireInvoiceNumber(row?.require_supplier_invoice_number === true)
+    }
+    if (companyId && branchId) loadBillRules()
+    return () => {
+      cancelled = true
+    }
+  }, [companyId, branchId])
 
   useEffect(() => {
     let cancelled = false
@@ -480,7 +501,15 @@ export default function BillForm() {
     setSelectedExtras(pendingDraft.selectedExtras || {})
     setExtraQuantities(pendingDraft.extraQuantities || {})
     setExtraPrices(pendingDraft.extraPrices || {})
-    setUnlistedItems(pendingDraft.unlistedItems || [])
+    setUnlistedItems(
+      (Array.isArray(pendingDraft.unlistedItems) ? pendingDraft.unlistedItems : []).map((item, index) => ({
+        key: item.key || `unlisted-restored-${index}-${Date.now()}`,
+        name: item.name ?? '',
+        quantity: item.quantity ?? '',
+        price: item.price ?? '',
+        note: item.note ?? '',
+      }))
+    )
     setPendingDraft(null)
   }, [pendingDraft, orders, ordersLoading, ordersError])
 
@@ -582,12 +611,21 @@ export default function BillForm() {
 
   // Items that are not in the catalog: only rows that have been started count.
   const unlistedRows = unlistedItems.map((item) => {
-    const quantity = Number(item.quantity || 0)
-    const price = Number(item.price || 0)
+    const name = item.name ?? ''
+    const quantityValue = item.quantity ?? ''
+    const priceValue = item.price ?? ''
+    const note = item.note ?? ''
+    const quantity = Number(quantityValue || 0)
+    const price = Number(priceValue || 0)
     const lineTotal = quantity * price
     const taxCode = taxCodeFor(item.key)
     return {
       ...item,
+      key: item.key,
+      name,
+      quantity: quantityValue,
+      price: priceValue,
+      note,
       quantityNumber: quantity,
       priceNumber: price,
       lineTotal,
@@ -806,6 +844,7 @@ export default function BillForm() {
   // show, or '' when the bill is fine to save.
   const validateBill = () => {
     if (!purchaseOrderId) return 'Select a Purchase Order to bill against.'
+    if (requireInvoiceNumber && !supplierReference.trim()) return "Enter the supplier's invoice number. This branch requires it (Purchase Settings > Supplier Bills)."
     if (!hasAnySelected) return 'Select at least one line item to bill.'
     if (!hasAnyQuantity) return 'Enter a quantity against at least one selected line item.'
     if (hasOverLimit) {
@@ -1018,7 +1057,7 @@ export default function BillForm() {
   )
 
   return (
-    <div className="flex w-full max-w-none grow flex-col space-y-4 overflow-hidden">
+    <div className="flex w-full max-w-none grow flex-col mt-4 md:mt-2 space-y-4 overflow-hidden">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-base font-bold tracking-tight text-slate-900">New Bill</h1>
@@ -1109,7 +1148,8 @@ export default function BillForm() {
           </label>
 
           <label className="col-span-2 text-xs font-medium text-gray-800 lg:col-span-1">
-            Supplier's invoice/reference number
+            Supplier's invoice/reference number{' '}
+            {requireInvoiceNumber ? <span className="text-red-500">*</span> : <span className="font-normal text-gray-400">(optional)</span>}
             <Input
               value={supplierReference}
               onChange={(event) => setSupplierReference(event.target.value)}

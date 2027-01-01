@@ -58,7 +58,7 @@ const bundles = [
     featured: false,
   },
   {
-    name: 'Zerp8 AI',
+    name: 'wipify AI',
     price: '$30',
     interval: 'per company / month',
     description: 'Company-level AI access at one flat monthly price.',
@@ -153,7 +153,7 @@ export default function PricingPage() {
                 </h2>
               </div>
               <p className="m-0 max-w-[390px] text-[11px] leading-5 text-[#777b88]">
-                Branch-level modules are priced only for the branches you cover. Zerp8 AI is a flat company price.
+                Branch-level modules are priced only for the branches you cover. wipify AI is a flat company price.
               </p>
             </div>
 
@@ -275,7 +275,7 @@ export default function PricingPage() {
                 Good to know.
               </h2>
               <p className="m-0 text-[11px] leading-6 text-[#666b7d]">
-                Eligible companies may have a seven-day free trial. Zerp8 AI is not included in free trials.
+                Eligible companies may have a seven-day free trial. wipify AI is not included in free trials.
                 Available discounts and payment options are shown during checkout.
               </p>
             </div>

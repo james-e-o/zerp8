@@ -55,6 +55,27 @@ function Statement({ rows, loading, empty }) {
   )
 }
 
+// Shown when Accounting was not covered by the subscription on some days: those days are not in the books.
+function GapNote() {
+  const { branchId } = useParams()
+  const [gaps, setGaps] = useState([])
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      const { data, error } = await supabase.rpc('acct_coverage_gaps', { p_branch: branchId })
+      if (live && !error) setGaps(data || [])
+    })()
+    return () => { live = false }
+  }, [branchId])
+  if (!gaps.length) return null
+  const fmt = (d) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return (
+    <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+      Accounting not covered {gaps.map((g) => (g.gap_from === g.gap_to ? `on ${fmt(g.gap_from)}` : `from ${fmt(g.gap_from)} to ${fmt(g.gap_to)}`)).join(' and ')}. Documents dated then are not in these figures.
+    </div>
+  )
+}
+
 function FragmentRow({ head, children }) {
   return (
     <>
@@ -75,6 +96,7 @@ export function ProfitAndLoss() {
         <Field label="From"><input type="date" className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
       </div>
+      <GapNote />
       <Card><Statement rows={rows} loading={loading} empty="Nothing was posted to revenue or expenses in this period." /></Card>
       <p className="text-[11px] text-gray-500">Statement of profit or loss for the branch, in the branch currency. Revenue is net of sales discounts and returns.</p>
     </PageBody>
@@ -88,6 +110,7 @@ export function FinancialPosition() {
   return (
     <PageBody>
       <Field label="As at"><input type="date" className={inputCls} value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
+      <GapNote />
       <Card><Statement rows={rows} loading={loading} empty="Nothing has been posted yet." /></Card>
       <p className="text-[11px] text-gray-500">Statement of financial position. The year runs from 1 January. Until a year-end close exists, results of earlier years appear inside equity as one line.</p>
     </PageBody>
@@ -106,6 +129,7 @@ export function CashFlows() {
         <Field label="From"><input type="date" className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
       </div>
+      <GapNote />
       <Card>
         {loading ? <Empty>Loading…</Empty> : (
           <table className="w-full text-xs">

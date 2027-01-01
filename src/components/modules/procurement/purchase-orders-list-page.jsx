@@ -158,18 +158,18 @@ export default function PurchaseOrdersListPage({
           No draft purchase orders here yet.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-gray-200">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-xs font-medium text-gray-600">
+        <div className="h-fit overflow-auto rounded border border-border bg-card">
+          <table className="w-full min-w-[900px] border-collapse text-left text-xs">
+            <thead className="sticky top-0 z-10 bg-muted text-[10px] font-semibold uppercase text-muted-foreground">
               <tr>
-                <th className="px-3 py-2 text-left">Title</th>
-                <th className="px-3 py-2 text-left">Supplier</th>
-                <th className="px-3 py-2 text-right">Estimated total</th>
-                <th className="px-3 py-2 text-left">From</th>
-                <th className="px-3 py-2 text-left">Last saved</th>
+                <th className="border-b border-border px-3 py-2.5">Title</th>
+                <th className="border-b border-border px-3 py-2.5">Supplier</th>
+                <th className="border-b border-border px-3 py-2.5 text-right">Estimated total</th>
+                <th className="border-b border-border px-3 py-2.5">From</th>
+                <th className="border-b border-border px-3 py-2.5">Last saved</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-border">
               {drafts.map((draft) => (
                 <tr
                   key={draft.id}
@@ -182,16 +182,16 @@ export default function PurchaseOrdersListPage({
                       router.push(`${base}/new?draft=${draft.id}`)
                     }
                   }}
-                  className="cursor-pointer hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-core"
+                  className="cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-core"
                 >
-                  <td className="px-3 py-2 font-medium text-gray-800">
+                  <td className="px-3 py-2 font-medium text-foreground">
                     {draft.title || 'Untitled draft'}
-                    <span className="ml-2 rounded-sm bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">Draft</span>
+                    <span className="ml-2 rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Draft</span>
                   </td>
-                  <td className="px-3 py-2 text-gray-700">{draft.supplierName || '—'}</td>
-                  <td className="px-3 py-2 text-right text-gray-900">{draft.total > 0 ? money(draft.total) : '—'}</td>
-                  <td className="px-3 py-2 text-gray-700">{draft.sourceNumber || '—'}</td>
-                  <td className="px-3 py-2 text-gray-700">{draft.updated_at ? new Date(draft.updated_at).toLocaleString() : '—'}</td>
+                  <td className="px-3 py-2 text-foreground">{draft.supplierName || '—'}</td>
+                  <td className="px-3 py-2 text-right text-foreground">{draft.total > 0 ? money(draft.total) : '—'}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{draft.sourceNumber || '—'}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{draft.updated_at ? new Date(draft.updated_at).toLocaleString() : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -202,19 +202,19 @@ export default function PurchaseOrdersListPage({
           No purchase orders here yet.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-gray-200">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-xs font-medium text-gray-600">
+        <div className="h-fit overflow-auto rounded border border-border bg-card">
+          <table className="w-full min-w-[900px] border-collapse text-left text-xs">
+            <thead className="sticky top-0 z-10 bg-muted text-[10px] font-semibold uppercase text-muted-foreground">
               <tr>
-                <th className="px-3 py-2 text-left">Title</th>
-                <th className="px-3 py-2 text-left">Order #</th>
-                <th className="px-3 py-2 text-left">Supplier</th>
-                <th className="px-3 py-2 text-left">Expected date</th>
-                <th className="px-3 py-2 text-right">Total</th>
-                <th className="px-3 py-2 text-left">Status</th>
+                <th className="border-b border-border px-3 py-2.5">Title</th>
+                <th className="border-b border-border px-3 py-2.5">Order #</th>
+                <th className="border-b border-border px-3 py-2.5">Supplier</th>
+                <th className="border-b border-border px-3 py-2.5">Expected date</th>
+                <th className="border-b border-border px-3 py-2.5 text-right">Total</th>
+                <th className="border-b border-border px-3 py-2.5">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-border">
               {orders.map((order) => (
                 <tr
                   key={order.id}
@@ -228,21 +228,21 @@ export default function PurchaseOrdersListPage({
                     }
                   }}
                   aria-label={`Open purchase order ${order.title || order.order_number}`}
-                  className="cursor-pointer hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-core"
+                  className="cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-core"
                 >
-                  <td className="px-3 py-2 font-medium text-gray-800">
+                  <td className="px-3 py-2 font-medium text-foreground">
                     {order.title || order.order_number}
                   </td>
-                  <td className="px-3 py-2 text-gray-700">
+                  <td className="px-3 py-2 text-muted-foreground">
                     {order.order_number}
                   </td>
-                  <td className="px-3 py-2 text-gray-700">
+                  <td className="px-3 py-2 text-foreground">
                     {order.supplier?.name || '—'}
                   </td>
-                  <td className="px-3 py-2 text-gray-700">
+                  <td className="px-3 py-2 text-muted-foreground">
                     {order.expected_delivery_date || '—'}
                   </td>
-                  <td className="px-3 py-2 text-right text-gray-900">
+                  <td className="px-3 py-2 text-right text-foreground">
                     {money(order.total || 0)}
                   </td>
                   <td className="px-3 py-2">

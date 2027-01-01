@@ -6,6 +6,9 @@ import { toast } from 'sonner'
 
 import supabase from '@/config/supabaseClient'
 import ApprovalQueue from '@/components/modules/accounting/approval-queue'
+import PostClosingCard from '@/components/modules/accounting/post-closing-card'
+import AdjustedTrialBalance from '@/components/modules/accounting/adjusted-trial-balance'
+import IssuedStatements from '@/components/modules/accounting/issued-statements'
 import { Card, Empty, Field, PageBody, btnCls, inputCls, money } from '@/components/modules/accounting/ui'
 
 const STATUS = { closed: 'Closed', to_close: 'Ready to close', in_progress: 'In progress' }
@@ -66,6 +69,14 @@ export default function YearEndPage() {
   return (
     <PageBody className="space-y-3 font-sans">
       <ApprovalQueue mode="branch" refreshKey={tick} onChanged={() => { loadYears(); loadDetail() }} />
+      {years.filter((y) => y.year_status === 'to_close').length > 0 && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          {years.filter((y) => y.year_status === 'to_close').length === 1
+            ? `The accounting year ${years.find((y) => y.year_status === 'to_close').year_name} has ended and is not closed yet.`
+            : `${years.filter((y) => y.year_status === 'to_close').length} accounting years have ended and are not closed yet. Close the oldest first.`}
+          {' '}Close its months, then close the year. You can keep posting in the new year meanwhile.
+        </div>
+      )}
       {loading ? <Card><Empty>Loading…</Empty></Card> : years.length === 0 ? <Card><Empty>Accounting is not live for this branch yet, so there is no year to close.</Empty></Card> : (
         <>
           <div className="flex flex-wrap items-end gap-3">
@@ -131,6 +142,9 @@ export default function YearEndPage() {
               </div>
             </Card>
           )}
+          <AdjustedTrialBalance yearStart={start} refreshKey={tick} />
+          {closed && <PostClosingCard defaultDate={current.year_end} onDone={loadDetail} />}
+          {closed && <IssuedStatements defaultFrom={current.year_start} defaultTo={current.year_end} />}
           <p className="text-[11px] text-gray-400">Closing the year posts one closing journal on its last day, takes every revenue and expense account to zero, moves the profit to Retained earnings and closes the last month. A closed year cannot be reopened. Closing needs approval unless you can manage periods or the company has switched approval off. Years close in order.</p>
         </>
       )}

@@ -4,6 +4,7 @@ import { useContext } from "react"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { BranchSidebar } from "@/components/sidebars/branch-sidebar/branch-sidebar"
 import BranchHeader from "@/components/headers/branch-header"
+import GoLiveBanner from "@/components/modules/accounting/go-live-banner"
 import { CompanyInfoContext } from "../../companyInfoProvider"
 import { BranchContext } from "./branchContext"
 import { BranchAssistantOverlay, BranchAssistantProvider, useBranchAssistant } from "@/components/ai/branch-assistant-context"
@@ -37,6 +38,9 @@ export const ReusableBranchSidebar = ({ children }) => {
             <div className="h-12 border-b border-border">
               <BranchHeader />
             </div>
+
+            {/* Accounting status strip. Shows only inside the Accounting module, and only when there is something to say. */}
+            <GoLiveBanner />
 
             <div className={`relative min-h-0 grow bg-background ${assistant?.isOpen ? "overflow-hidden" : "overflow-y-auto p-2"}`}>
               <div className="min-h-full">

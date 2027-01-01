@@ -475,11 +475,11 @@ export default function RfqDetailPage() {
   )
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto">
+    <div className="flex h-full min-h-0 mt-3 flex-col gap-3 overflow-auto">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-sm font-bold tracking-tight text-foreground">{rfq.rfq_number || 'RFQ'}</h1>
+            <h1 className="text-sm font-bold ml-2 tracking-tight text-foreground">{rfq.rfq_number || 'RFQ'}</h1>
             <RfqStatusBadge status={rfq.status} />
           </div>
           {rfq.name && <p className="mt-1 text-xs text-muted-foreground">{rfq.name}</p>}

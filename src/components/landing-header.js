@@ -39,7 +39,6 @@ const LandingHeader = () => {
         <nav className="hidden md:flex items-center gap-8 font-Inter font-medium text-base text-primary">
           <NavLink href="/pricing">Pricing</NavLink>
           <NavLink href="/about">About</NavLink>
-          <NavLink href="/faqs">FAQs</NavLink>
           <ThemeToggle />
           <Link href="/accounts/login">
             <Button
@@ -95,9 +94,6 @@ const LandingHeader = () => {
             </NavLink>
             <NavLink href="/about" onClick={() => setMenuOpen(false)}>
               About
-            </NavLink>
-            <NavLink href="/faqs" onClick={() => setMenuOpen(false)}>
-              FAQs
             </NavLink>
 
             <Link href="/accounts/login" onClick={() => setMenuOpen(false)}>

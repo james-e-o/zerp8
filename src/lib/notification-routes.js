@@ -6,6 +6,7 @@ const acct = (companyId, branchId) => `${branchBase(companyId, branchId)}/module
 
 const CHANGE_PAGE = {
   change_go_live: 'settings/go-live',
+  cancel_go_live: 'settings/go-live',
   period_set: 'settings/periods',
   year_close: 'settings/year-end',
   post_closing_adjustment: 'settings/periods',
@@ -23,11 +24,19 @@ export function routeFor({ companyId, branchId, entityType, entityId, data = {} 
   if (entityType === 'acct_change_request') {
     const page = CHANGE_PAGE[data.action]
     if (branchId && page) return `${acct(companyId, branchId)}/${page}`
-    if (data.action === 'change_year_start' || data.action === 'change_approval_rules') {
+    if (data.action === 'change_year_start' || data.action === 'change_approval_rules' || data.action === 'cancel_year') {
       return `/dashboard/company/${companyId}/accounting/settings`
     }
     if (data.action && /currency|rate/.test(data.action)) return `/dashboard/company/${companyId}/accounting/currency-rates`
     return branchId ? `${acct(companyId, branchId)}/settings/periods` : `/dashboard/company/${companyId}/accounting/settings`
+  }
+
+  // Accounting reminders: the branch is in the notification; go to where the person acts.
+  if (entityType === 'acct_setup') {
+    return branchId ? `${acct(companyId, branchId)}/settings/go-live` : `/dashboard/company/${companyId}/accounting`
+  }
+  if (entityType === 'acct_year') {
+    return branchId ? `${acct(companyId, branchId)}/settings/year-end` : `/dashboard/company/${companyId}/accounting`
   }
 
   if (entityType === 'staff_onboarding') return `/dashboard/company/${companyId}/staff/onboarding`

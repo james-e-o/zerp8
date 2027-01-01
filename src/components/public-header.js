@@ -4,20 +4,23 @@ import { ArrowRight, Menu, X } from "lucide-react";
 import ThemeToggle from "@/components/theme-toggle";
 
 const navLinks = [
-  { label: "Product", href: "/#product" },
-  { label: "Solutions", href: "/#solutions" },
-  { label: "Features", href: "#features", aboutHref: "/about#features" },
+  { label: "Product", href: "/#product", homeHref: "#product" },
+  { label: "Solutions", href: "/#solutions", homeHref: "#solutions" },
+  { label: "Features", href: "#features", homeHref: "#features", aboutHref: "/about#features" },
   { label: "Team", href: "#team", aboutHref: "/about#team" },
   { label: "About", href: "/about", page: "about" },
   { label: "Pricing", href: "/pricing", page: "pricing" },
-  { label: "FAQs", href: "/faqs" },
   { label: "Docs", href: "/docs" },
 ];
 
 export default function PublicHeader({ activePage }) {
   const links = navLinks.map((link) => ({
     ...link,
-    href: activePage === "about" ? link.href : link.aboutHref || link.href,
+    href: activePage === "about"
+      ? link.href
+      : activePage === "home"
+        ? link.homeHref || link.aboutHref || link.href
+        : link.aboutHref || link.href,
   }));
 
   return (
