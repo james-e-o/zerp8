@@ -28,6 +28,13 @@ import {
 } from '@/components/ui/alert-dialog'
 import supabase from '@/config/supabaseClient'
 import { Stat, formatDate, useMoney } from '@/components/modules/procurement/supplier-credit-shared'
+import {
+  BANK_METHODS,
+  PaymentAccountFields,
+  PaymentMethodSelect,
+  paymentProblem,
+  usePaymentSetup,
+} from '@/components/modules/procurement/payment-fields'
 
 // suppliers/[supplierId]/payments/new/page.js
 // Pay a supplier with one transfer.
@@ -74,6 +81,8 @@ export default function PaySupplierPage() {
   const [amount, setAmount] = useState('')
   const [paidOn, setPaidOn] = useState(todayInput())
   const [method, setMethod] = useState('')
+  const [account, setAccount] = useState('')
+  const { setup: paymentSetup } = usePaymentSetup(branchId)
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
   const [split, setSplit] = useState({}) // { [billId]: '1000' }
@@ -188,6 +197,8 @@ export default function PaySupplierPage() {
   const validate = () => {
     if (!amountNumber || amountNumber <= 0) return 'Enter an amount greater than zero.'
     if (overAllocated) return 'The split adds up to more than the amount paid.'
+    const methodProblem = paymentProblem({ method, account, note: notes, setup: paymentSetup })
+    if (methodProblem) return methodProblem
     const bad = bills.find((bill) => rowProblem(bill))
     if (bad) return `${bad.bill_number}: ${rowProblem(bad)}`
     return ''
@@ -226,6 +237,7 @@ export default function PaySupplierPage() {
       p_reference: reference.trim() || null,
       p_notes: notes.trim() || null,
       p_allocations: allocations,
+      p_bank_account: BANK_METHODS.includes(method) ? account || null : null,
     })
     setSaving(false)
     setConfirmOpen(false)
@@ -303,21 +315,13 @@ export default function PaySupplierPage() {
               className="mt-0.5 h-7 w-full text-xs"
             />
           </label>
-          <label className="block text-[11px] font-medium text-gray-700">
-            Method
-            <Select value={method} onValueChange={setMethod}>
-              <SelectTrigger className="mt-0.5 h-7 w-full text-xs">
-                <SelectValue placeholder="Select a method" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="bank_transfer">Bank transfer</SelectItem>
-                <SelectItem value="cash">Cash</SelectItem>
-                <SelectItem value="cheque">Cheque</SelectItem>
-                <SelectItem value="card">Card</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
-              </SelectContent>
-            </Select>
-          </label>
+          <PaymentMethodSelect
+            value={method}
+            onChange={(value) => {
+              setMethod(value)
+              setAccount('')
+            }}
+          />
           <label className="block text-[11px] font-medium text-gray-700">
             Reference
             <Input
@@ -327,8 +331,18 @@ export default function PaySupplierPage() {
               className="mt-0.5 h-7 w-full text-xs"
             />
           </label>
+          <PaymentAccountFields
+            className="sm:col-span-2 lg:col-span-4"
+            branchId={branchId}
+            setup={paymentSetup}
+            method={method}
+            account={account}
+            onAccount={setAccount}
+            amount={amount}
+            showNote={false}
+          />
           <label className="block text-[11px] font-medium text-gray-700 sm:col-span-2 lg:col-span-4">
-            Notes
+            Notes {method === 'other' && <span className="text-red-500">* (say how this was paid)</span>}
             <Textarea
               value={notes}
               onChange={(event) => setNotes(event.target.value)}

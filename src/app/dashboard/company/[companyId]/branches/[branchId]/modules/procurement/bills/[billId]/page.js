@@ -27,12 +27,14 @@ import {
 } from '@/components/ui/alert-dialog'
 
 import supabase from '@/config/supabaseClient'
+import { methodLabel, useMoney } from '@/components/modules/procurement/supplier-credit-shared'
 import {
-  PAYMENT_METHODS,
-  methodLabel,
-  useMoney,
-  usePaymentAccounts,
-} from '@/components/modules/procurement/supplier-credit-shared'
+  BANK_METHODS,
+  PaymentAccountFields,
+  PaymentMethodSelect,
+  paymentProblem,
+  usePaymentSetup,
+} from '@/components/modules/procurement/payment-fields'
 import { useVariantNames } from '@/components/modules/procurement/purchase-catalog'
 import StatusBadge from '@/components/modules/sales/status-badge'
 import { AttachmentList } from '@/components/company-file-uploader'
@@ -159,7 +161,7 @@ export default function PurchaseBillDetailPage() {
   const { u, companyId, branchId, billId } = useParams()
   const base = `/dashboard/company/${companyId}/branches/${branchId}/modules/procurement/bills`
   const money = useMoney()
-  const { accounts: paymentAccounts } = usePaymentAccounts(branchId)
+  const { setup: paymentSetup } = usePaymentSetup(branchId)
 
   const [bill, setBill] = useState(null)
   const [lineItems, setLineItems] = useState([])
@@ -180,6 +182,7 @@ export default function PurchaseBillDetailPage() {
   const [paymentMethod, setPaymentMethod] = useState('')
   const [paymentReference, setPaymentReference] = useState('')
   const [paymentAccount, setPaymentAccount] = useState('')
+  const [paymentNote, setPaymentNote] = useState('')
   const [recordingPayment, setRecordingPayment] = useState(false)
   const [paymentError, setPaymentError] = useState('')
 
@@ -188,6 +191,10 @@ export default function PurchaseBillDetailPage() {
   const [linkOrderLine, setLinkOrderLine] = useState('')
   const [linking, setLinking] = useState(false)
 
+  const [cancelledPayments, setCancelledPayments] = useState([])
+  const [payCancelTarget, setPayCancelTarget] = useState(null)
+  const [payCancelReason, setPayCancelReason] = useState('')
+  const [payCancelling, setPayCancelling] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState('')
@@ -232,7 +239,7 @@ export default function PurchaseBillDetailPage() {
           .eq('purchase_bill', billId),
         supabase
           .from('purchase_bill_payments')
-          .select('id, amount, paid_at, method, reference, notes')
+          .select('id, amount, paid_at, method, reference, notes, supplier_remittance')
           .eq('purchase_bill', billId)
           .order('paid_at', { ascending: false }),
       ])
@@ -322,6 +329,14 @@ export default function PurchaseBillDetailPage() {
       })
     )
     setPayments(paymentData || [])
+    {
+      const { data: cancelledRows } = await supabase
+        .from('purchase_bill_payments_cancelled')
+        .select('id, amount, paid_at, method, reference, cancelled_at, cancel_reason')
+        .eq('purchase_bill', billId)
+        .order('cancelled_at', { ascending: false })
+      setCancelledPayments(cancelledRows || [])
+    }
 
     if (billData?.approval_request) {
       const { data: approvalRow } = await supabase
@@ -352,6 +367,13 @@ export default function PurchaseBillDetailPage() {
       return
     }
 
+    const problem = paymentProblem({ method: paymentMethod, account: paymentAccount, note: paymentNote, setup: paymentSetup })
+    if (problem) {
+      setPaymentError(problem)
+      toast.error(problem)
+      return
+    }
+
     setRecordingPayment(true)
     const { error } = await supabase.rpc('record_purchase_bill_payment', {
       p_purchase_bill: billId,
@@ -359,7 +381,8 @@ export default function PurchaseBillDetailPage() {
       p_paid_at: paymentDate || new Date().toISOString(),
       p_method: paymentMethod || null,
       p_reference: paymentReference || null,
-      p_bank_account: paymentAccount || null,
+      p_notes: paymentNote.trim() || null,
+      p_bank_account: BANK_METHODS.includes(paymentMethod) ? paymentAccount || null : null,
     })
     setRecordingPayment(false)
 
@@ -377,6 +400,30 @@ export default function PurchaseBillDetailPage() {
     setPaymentMethod('')
     setPaymentReference('')
     setPaymentAccount('')
+    setPaymentNote('')
+    load()
+  }
+
+  const handleCancelPayment = async () => {
+    if (!payCancelTarget) return
+    if (!payCancelReason.trim()) {
+      toast.error('Give a reason for cancelling this payment.')
+      return
+    }
+    setPayCancelling(true)
+    const { error } = await supabase.rpc('cancel_supplier_payment', {
+      p_remittance: payCancelTarget.supplier_remittance,
+      p_reason: payCancelReason.trim(),
+    })
+    setPayCancelling(false)
+    if (error) {
+      console.error('Could not cancel this payment:', error)
+      toast.error(error.message || 'Could not cancel this payment.')
+      return
+    }
+    toast.success('Payment cancelled. The bill is open again.')
+    setPayCancelTarget(null)
+    setPayCancelReason('')
     load()
   }
 
@@ -908,6 +955,7 @@ export default function PurchaseBillDetailPage() {
                       <th className="px-2.5 py-1.5 text-left">Method</th>
                       <th className="px-2.5 py-1.5 text-left">Reference</th>
                       <th className="px-2.5 py-1.5 text-right">Amount</th>
+                      <th className="px-2.5 py-1.5" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -921,6 +969,37 @@ export default function PurchaseBillDetailPage() {
                         <td className="px-2.5 py-1 text-right font-medium text-gray-800">
                           {money(payment.amount)}
                         </td>
+                        <td className="px-2.5 py-1 text-right">
+                          {payment.supplier_remittance && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPayCancelTarget(payment)
+                                setPayCancelReason('')
+                              }}
+                              className="text-[10px] text-red-600 hover:underline"
+                            >
+                              Cancel payment
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {cancelledPayments.length > 0 && (
+              <div className="mt-2 overflow-hidden rounded-lg border border-gray-200">
+                <p className="bg-gray-50 px-2.5 py-1 text-[10px] font-medium text-gray-600">Cancelled payments</p>
+                <table className="w-full text-[11px]">
+                  <tbody className="divide-y divide-gray-100 text-gray-500">
+                    {cancelledPayments.map((payment) => (
+                      <tr key={payment.id}>
+                        <td className="px-2.5 py-1">{new Date(payment.paid_at).toLocaleDateString()}</td>
+                        <td className="px-2.5 py-1">{methodLabel(payment.method)}</td>
+                        <td className="px-2.5 py-1">{payment.cancel_reason || '—'}</td>
+                        <td className="px-2.5 py-1 text-right line-through">{money(payment.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -962,21 +1041,13 @@ export default function PurchaseBillDetailPage() {
                   />
                 </label>
 
-                <label className="block text-[11px] font-medium text-gray-700">
-                  Method
-                  <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                    <SelectTrigger className="mt-0.5 h-7 w-full text-xs">
-                      <SelectValue placeholder="Select a method" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PAYMENT_METHODS.map((method) => (
-                        <SelectItem key={method.value} value={method.value}>
-                          {method.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </label>
+                <PaymentMethodSelect
+                  value={paymentMethod}
+                  onChange={(value) => {
+                    setPaymentMethod(value)
+                    setPaymentAccount('')
+                  }}
+                />
 
                 <label className="block text-[11px] font-medium text-gray-700">
                   Reference
@@ -988,26 +1059,17 @@ export default function PurchaseBillDetailPage() {
                   />
                 </label>
 
-                {paymentAccounts.length > 0 && (
-                  <label className="col-span-2 block text-[11px] font-medium text-gray-700">
-                    Paid from
-                    <Select value={paymentAccount} onValueChange={setPaymentAccount}>
-                      <SelectTrigger className="mt-0.5 h-7 w-full text-xs">
-                        <SelectValue placeholder="Choose the bank or cash account" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {paymentAccounts.map((account) => (
-                          <SelectItem key={account.id} value={account.id}>
-                            {account.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <span className="mt-0.5 block text-[10px] font-normal text-gray-400">
-                      Leave empty and the payment goes to Unallocated payments until you assign an account.
-                    </span>
-                  </label>
-                )}
+                <PaymentAccountFields
+                  className="col-span-2"
+                  branchId={branchId}
+                  setup={paymentSetup}
+                  method={paymentMethod}
+                  account={paymentAccount}
+                  onAccount={setPaymentAccount}
+                  note={paymentNote}
+                  onNote={setPaymentNote}
+                  amount={paymentAmount}
+                />
               </div>
 
               <Button type="submit" className="h-6 bg-core text-xs text-white" disabled={recordingPayment}>
@@ -1052,6 +1114,40 @@ export default function PurchaseBillDetailPage() {
               }}
             >
               {linking ? 'Linking...' : 'Link line'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!payCancelTarget} onOpenChange={(open) => !open && !payCancelling && setPayCancelTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base">Cancel this payment?</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs">
+              {payCancelTarget ? `${money(payCancelTarget.amount)} paid on ${new Date(payCancelTarget.paid_at).toLocaleDateString()}. ` : ''}
+              The bill becomes payable again and the payment is reversed in the accounts. The payment stays on record as
+              cancelled. If one payment was split across several bills, it is cancelled for all of them.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <label className="block text-[11px] font-medium text-gray-700">
+            Reason (required)
+            <Input
+              value={payCancelReason}
+              onChange={(event) => setPayCancelReason(event.target.value)}
+              className="mt-0.5 h-8 w-full text-xs"
+            />
+          </label>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-7 text-xs" disabled={payCancelling}>Keep payment</AlertDialogCancel>
+            <AlertDialogAction
+              className="h-7 bg-red-600 text-xs text-white"
+              disabled={payCancelling || !payCancelReason.trim()}
+              onClick={(event) => {
+                event.preventDefault()
+                handleCancelPayment()
+              }}
+            >
+              {payCancelling ? 'Cancelling...' : 'Cancel payment'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

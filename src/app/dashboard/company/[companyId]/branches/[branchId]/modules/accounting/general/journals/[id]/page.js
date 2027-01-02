@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 
 import  supabase  from '@/config/supabaseClient'
 import { Card, Empty, Field, btnCls, btnGhostCls, inputCls, money, today, PageBody } from '@/components/modules/accounting/ui'
+import JournalNotes from '@/components/modules/accounting/journal-notes'
 
 export default function JournalDetailPage() {
   const { companyId, branchId, id } = useParams()
@@ -35,7 +36,7 @@ export default function JournalDetailPage() {
   async function reverse() {
     if (!reason.trim()) return toast.error('Give a reason for the reversal')
     setBusy(true)
-    const { error } = await supabase.rpc('acct_reverse_journal', { p_journal_id: id, p_date: date, p_reason: reason.trim() })
+    const { error } = await supabase.rpc('acct_reverse_manual_journal', { p_journal_id: id, p_date: date, p_reason: reason.trim() })
     setBusy(false)
     if (error) return toast.error(error.message || 'Could not reverse the journal')
     toast.success('Journal reversed')
@@ -73,7 +74,16 @@ export default function JournalDetailPage() {
             <button className={btnGhostCls} onClick={() => setReversing(true)}>Reverse…</button>
           )}
         </div>
-        {reversing && (
+        {reversing && journal.source_type && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+            <p>
+              This journal was created from a {journal.source_type.replace(/_/g, ' ')} document. To reverse it, cancel that document in its own module
+              (Procurement or Sales). The reversal then posts by itself.
+            </p>
+            <button className={btnGhostCls} onClick={() => setReversing(false)}>Close</button>
+          </div>
+        )}
+        {reversing && !journal.source_type && (
           <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-gray-100 pt-3">
             <Field label="Reversal date"><input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
             <Field label="Reason"><input className={`${inputCls} w-72`} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
@@ -109,6 +119,7 @@ export default function JournalDetailPage() {
           </tfoot>
         </table>
       </Card>
+      <JournalNotes journalId={id} />
     </PageBody>
   )
 }

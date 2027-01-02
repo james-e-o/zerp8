@@ -11,14 +11,23 @@ export default function AccountingGeneralSettingsPage() {
   const { companyId } = useParams()
   const [mode, setMode] = useState('cost_of_sales')
   const [min, setMin] = useState('0')
+  const [requireAccount, setRequireAccount] = useState(true)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     ;(async () => {
-      const { data, error } = await supabase.from('acct_company_settings').select('carriage_inwards_mode, carriage_capitalise_min').eq('company', companyId).maybeSingle()
+      const { data, error } = await supabase
+        .from('acct_company_settings')
+        .select('carriage_inwards_mode, carriage_capitalise_min, require_settlement_account')
+        .eq('company', companyId)
+        .maybeSingle()
       if (error) toast.error(error.message || 'Could not load the settings')
-      else if (data) { setMode(data.carriage_inwards_mode); setMin(String(data.carriage_capitalise_min)) }
+      else if (data) {
+        setMode(data.carriage_inwards_mode)
+        setMin(String(data.carriage_capitalise_min))
+        setRequireAccount(data.require_settlement_account !== false)
+      }
       setLoading(false)
     })()
   }, [companyId])
@@ -26,9 +35,14 @@ export default function AccountingGeneralSettingsPage() {
   async function save(e) {
     e.preventDefault()
     setSaving(true)
-    const { error } = await supabase.rpc('acct_save_company_settings', { p_company: companyId, p_carriage_mode: mode, p_carriage_min: Number(min) || 0 })
+    const first = await supabase.rpc('acct_save_company_settings', { p_company: companyId, p_carriage_mode: mode, p_carriage_min: Number(min) || 0 })
+    if (first.error) {
+      setSaving(false)
+      return toast.error(first.error.message || 'Could not save the settings')
+    }
+    const second = await supabase.rpc('acct_set_require_settlement', { p_company: companyId, p_value: requireAccount })
     setSaving(false)
-    if (error) return toast.error(error.message || 'Could not save the settings')
+    if (second.error) return toast.error(second.error.message || 'Could not save the payment setting')
     toast.success('Settings saved')
   }
 
@@ -36,6 +50,22 @@ export default function AccountingGeneralSettingsPage() {
   return (
     <PageBody className="font-sans">
       <form onSubmit={save} className="max-w-xl space-y-3">
+        <Card className="space-y-3 p-4">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">Payments</h2>
+            <p className="mt-0.5 text-xs text-gray-500">How money paid to suppliers is recorded in the books.</p>
+          </div>
+          <label className="flex items-start gap-2 text-xs text-slate-800">
+            <input type="checkbox" className="mt-0.5" checked={requireAccount} onChange={(e) => setRequireAccount(e.target.checked)} />
+            <span>
+              Require a bank account for bank payments
+              <span className="mt-0.5 block text-[11px] text-gray-400">
+                When on, a bank transfer, cheque or card payment must say which bank account it went through. Cash needs no account.
+                Payments recorded as Other wait in Unallocated until you assign them. When off, bank-type payments without an account are held in Unallocated too.
+              </span>
+            </span>
+          </label>
+        </Card>
         <Card className="space-y-3 p-4">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">Carriage inwards</h2>
